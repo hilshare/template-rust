@@ -27,8 +27,9 @@ jobs:
   board:
     name: board
     runs-on: ubuntu-24.04
-    # 20 minutes for the build, 60 for the queue and 12 for a job on the board.
-    timeout-minutes: 92
+    # 20 minutes for the build, and for each of the three boards 60 for the queue and 12 for a
+    # job on the board.
+    timeout-minutes: 236
     permissions:
       contents: read
       id-token: write
@@ -50,12 +51,12 @@ jobs:
         run: cargo install elf2tab --version 0.13.0 --locked
       - name: Build the TAB
         run: ./build-tab.sh
-      # The ELF turns the `pc` of a fault into a source line.
-      - name: Upload the ELF
+      # The ELF of a board turns the `pc` of a fault into a source line.
+      - name: Upload the ELFs
         uses: actions/upload-artifact@v7
         with:
           name: my-app-elf
-          path: board/target/thumbv7em-none-eabi/release/my-app
+          path: board/target/tab/*.elf
           retention-days: 7
       # A pull request from a fork or from Dependabot gets no OIDC token. The job stays green with
       # the build alone, and the app gets its board run after the merge.
@@ -64,4 +65,4 @@ jobs:
         uses: hilshare/action@v1
         with:
           app: board/target/tab/my-app.tab
-          board: nucleo-f411re
+          board: nucleo-f411re, raspberry-pi-pico-2, xiao-esp32c3

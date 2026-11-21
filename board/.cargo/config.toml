@@ -7,13 +7,18 @@ target = "thumbv7em-none-eabi"
 [target.thumbv7em-none-eabi]
 rustflags = ["-C", "relocation-model=static", "-C", "link-arg=-icf=all"]
 
+# The XIAO ESP32-C3 build. build-tab.sh gives its fixed addresses in the environment, which
+# overrides [env].
+[target.riscv32imc-unknown-none-elf]
+rustflags = ["-C", "relocation-model=static", "-C", "link-arg=-icf=all"]
+
 # Cargo selects the newest version of a crate that supports `rust-version`.
 [resolver]
 incompatible-rust-versions = "fallback"
 
-# libtock-rs apps link at fixed addresses. These are the addresses of the Nucleo-F411RE
-# kernel: app flash from 0x08040000 (with the TBF header) and app RAM from 0x20008000, which
-# leaves 16 KB unused above the kernel RAM.
+# libtock-rs apps link at fixed addresses. These are the addresses of the Nucleo-F411RE kernel:
+# app flash from 0x08040000 (with the TBF header) and app RAM from 0x20008000, which leaves
+# 16 KB unused above the kernel RAM. build-tab.sh gives the addresses of the other boards.
 #
 # The MPU block of a process is a power of two, and it starts at a multiple of half its size,
 # so a block at 0x20008000 is 64 KB at most. The kernel takes 1128 bytes of the block, and

@@ -1,5 +1,5 @@
-# A Tock app for a HILShare board. Its own workspace: it builds for thumbv7em-none-eabi at the
-# fixed app addresses of the Nucleo-F411RE kernel (.cargo/config.toml).
+# A Tock app for the HILShare boards. Its own workspace: build-tab.sh builds it one time for each
+# board, at the fixed app addresses of that kernel.
 [workspace]
 
 [package]

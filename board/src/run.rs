@@ -12,6 +12,31 @@ use libtock::runtime::{stack_size, TockSyscalls};
 const STACK_SIZE: usize = 0x4000;
 stack_size! {STACK_SIZE}
 
+/// The board of this build. build-tab.sh sets `HILSHARE_BOARD` for each build, and build.rs
+/// refuses another name.
+pub const BOARD: &str = env!("HILSHARE_BOARD");
+
+/// A time limit in microseconds for each board.
+#[derive(Clone, Copy)]
+pub struct Budget {
+    pub nucleo_f411re: u32,
+    pub raspberry_pi_pico_2: u32,
+    pub xiao_esp32c3: u32,
+}
+
+impl Budget {
+    /// The limit of `BOARD`.
+    #[must_use]
+    pub fn microseconds(self) -> u32 {
+        match BOARD {
+            "nucleo-f411re" => self.nucleo_f411re,
+            "raspberry-pi-pico-2" => self.raspberry_pi_pico_2,
+            "xiao-esp32c3" => self.xiao_esp32c3,
+            _ => unreachable!("build.rs accepts no other board"),
+        }
+    }
+}
+
 /// `capsules_extra::cycle_count::DRIVER_NUM`, and its commands.
 const CYCLE_COUNT_DRIVER: u32 = 0x90008;
 const CYCLE_COUNT_START: u32 = 1;
@@ -188,19 +213,19 @@ impl<Output: Write> Run<Output> {
         self.report(name, close, &answer, &expected, &measurement, None);
     }
 
-    /// Passes if the result of `task` equals `expected` and the time is not above
-    /// `budget_microseconds`.
+    /// Passes if the result of `task` equals `expected` and the time is not above the limit of
+    /// `budget` for this board.
     pub fn check_within_budget<Answer: PartialEq + Display>(
         &mut self,
         name: &str,
         expected: Answer,
-        budget_microseconds: u32,
+        budget: Budget,
         task: impl FnOnce() -> Answer,
     ) {
         let (answer, measurement) = self.measure(name, task);
         let equal = answer == expected;
-        let budget = Some(budget_microseconds);
-        self.report(name, equal, &answer, &expected, &measurement, budget);
+        let limit = Some(budget.microseconds());
+        self.report(name, equal, &answer, &expected, &measurement, limit);
     }
 
     /// Prints the name first, so that the log names the check after a hang or a panic.

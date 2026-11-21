@@ -9,13 +9,17 @@ mod run;
 
 use libtock::console::Console;
 use libtock::runtime::set_main;
-use run::{Hexadecimal, Run};
+use run::{Budget, Hexadecimal, Run};
 
 set_main! {main}
 
 const TEXT: &[u8] = b"The quick brown fox jumps over the lazy dog";
 const CRC32_EXPECTED: u32 = 0x414F_A339;
-const CRC32_BUDGET_MICROSECONDS: u32 = 15;
+const CRC32_BUDGET: Budget = Budget {
+    nucleo_f411re: 15,
+    raspberry_pi_pico_2: 1000,
+    xiao_esp32c3: 1000,
+};
 
 /// The reflected CRC-32 of IEEE 802.3: polynomial `0xEDB88320`, one bit at a time.
 fn crc32(data: &[u8]) -> u32 {
@@ -34,11 +38,8 @@ fn main() {
     let Some(mut run) = Run::start(Console::writer()) else {
         return;
     };
-    run.check_within_budget(
-        "crc32",
-        Hexadecimal(CRC32_EXPECTED),
-        CRC32_BUDGET_MICROSECONDS,
-        || Hexadecimal(crc32(core::hint::black_box(TEXT))),
-    );
+    run.check_within_budget("crc32", Hexadecimal(CRC32_EXPECTED), CRC32_BUDGET, || {
+        Hexadecimal(crc32(core::hint::black_box(TEXT)))
+    });
     run.finish();
 }
