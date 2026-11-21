@@ -1,14 +1,15 @@
 # HILShare template for Rust
 
-This repository holds a Tock app in Rust for a [HILShare](https://github.com/hilshare/action) board.
-Each push to `main` builds the app on a hosted runner and runs it on a physical Nucleo-F411RE. The
-result is a check on your commit. You need no board, no token and no secret.
+This repository holds a Tock app in Rust for the [HILShare](https://github.com/hilshare/action)
+boards. Each push to `main` builds the app on a hosted runner and runs it on three physical boards: a
+Nucleo-F411RE, a Raspberry Pi Pico 2 and a XIAO ESP32-C3. The result is a check on your commit. You
+need no board, no token and no secret.
 
 ## Use
 
 For a new repository:
 
-1. Select **Use this template** on GitHub. The first push starts a run.
+1. Select **Use this template** on GitHub. The first push starts a run on each board.
 2. Replace `TEXT`, `crc32` and the check in `board/src/main.rs` with your own checks.
 3. Add your own copyright line for your own code. `LICENSE` stays with this code.
 
@@ -28,7 +29,10 @@ For a repository that you already have:
 
 `board/` has its own toolchain, `Cargo.lock` and `.cargo/config.toml`, so the build of your library
 does not change. The name `my-app` can stay. To change it, change `board/Cargo.toml`,
-`board/build-tab.sh` and the three paths in `board.yml`.
+`board/build-tab.sh` and the `app` path in `board.yml`.
+
+To run on fewer boards, remove the board from `board` in `board.yml`, and remove its build and its
+ELF from `board/build-tab.sh`.
 
 ## Build
 
@@ -44,11 +48,19 @@ Then build the TAB from `board/`:
 ./build-tab.sh
 ```
 
-The TAB is `board/target/tab/my-app.tab`. `board/rust-toolchain.toml` selects Rust 1.92.
-`board/.cargo/config.toml` gives the fixed addresses of the board: app flash from `0x08040000` and
-app RAM from `0x20008000`. `build-tab.sh` builds the TBF for kernel version 2.3, the version that the
-Tock release-2.3.0 kernel reports. A TAB with other values fails preflight, and the sentence names the
-correction.
+The TAB is `board/target/tab/my-app.tab`. `board/rust-toolchain.toml` selects Rust 1.92 and the two
+targets. `build-tab.sh` builds the app one time for each board, at the fixed addresses of that
+board, with `HILSHARE_BOARD` set to the board name:
+
+| Board | Target | App flash | App RAM | TBF name |
+|---|---|---|---|---|
+| `nucleo-f411re` | `thumbv7em-none-eabi` | `0x08040000` | `0x20008000` | `cortex-m4` |
+| `raspberry-pi-pico-2` | `thumbv7em-none-eabi` | `0x10040000` | `0x20008000` | `cortex-m4.0x10040080.0x20008000` |
+| `xiao-esp32c3` | `riscv32imc-unknown-none-elf` | `0x42100000` | `0x3FCA0000` | `rv32imc.0x42100080.0x3FCA0000` |
+
+A `cargo build` with no `HILSHARE_BOARD` stops with an error. `build-tab.sh` builds each TBF for
+kernel version 2.3, the version that the Tock release-2.3.0 kernel reports. A TAB with other values
+fails preflight, and the sentence names the correction.
 
 ## What a run can test
 
@@ -57,18 +69,27 @@ and an alarm. The app runs unprivileged, in its own flash and RAM. It cannot use
 interrupt or a register of the core, and such an access faults. A driver, an RTOS or a HAL does not
 run here.
 
-| Limit | Value |
-|---|---|
-| Flash | 255 KB |
-| RAM | 60 KB for the stack, the heap and the static data. The link fails above this limit |
-| Stack | 16 KB. To change it, change `STACK_SIZE` in `board/src/run.rs` and `--stack` in `build-tab.sh` together |
-| Heap | 8 KB, with `ARENA_SIZE` in `board/src/allocator.rs`. The allocator never frees |
-| Time | 10 s, about 10⁹ cycles. A sleep counts |
-| Console | A check takes about 8 ms, so one run holds about 1200 checks |
-| Test data | Your data goes in flash, for example with `include_bytes!`. A run has no input |
+| Limit | Nucleo-F411RE | Raspberry Pi Pico 2 | XIAO ESP32-C3 |
+|---|---|---|---|
+| Core | Cortex-M4F at 100 MHz | Cortex-M33 at 150 MHz | RV32IMC at 160 MHz |
+| Flash | 255 KB | 511 KB | 511 KB |
+| RAM for the stack, the heap and the static data | 60 KB | 484 KB | 248 KB |
+| Stack | 16 KB | 16 KB | 16 KB |
+| Heap | 8 KB | 8 KB | 8 KB |
+| Time | 10 s, about 10⁹ cycles | 10 s, about 1.5 × 10⁹ cycles | 10 s, about 1.6 × 10⁹ cycles |
+| Console | A check takes about 8 ms, so one run holds about 1200 checks | Not measured | Not measured |
 
-Floating-point math runs in software, because Tock does not save the FPU state on a Cortex-M. The
-results are correct, and the code takes more time than firmware that uses the FPU. Do not build for
+- The link fails above the RAM limit of a board. Each board must fit, so the Nucleo-F411RE sets the
+  limit of an app that runs on the three boards.
+- To change the stack, change `STACK_SIZE` in `board/src/run.rs` and `--stack` in `build-tab.sh`
+  together. To change the heap, change `ARENA_SIZE` in `board/src/allocator.rs`. The allocator never
+  frees.
+- A sleep counts in the time.
+- Your test data goes in flash, for example with `include_bytes!`. A run has no input.
+
+Floating-point math runs in software on each board. Tock does not save the FPU state on a Cortex-M,
+the kernel of the Pico 2 turns its FPU off, and the RV32IMC core has no FPU. The results are correct,
+and the code takes more time than firmware that uses an FPU. Do not build for
 `thumbv7em-none-eabihf`, because an FPU instruction faults. `usize` has 32 bits, so a value that you
 copy from a 64-bit host can differ.
 
@@ -80,9 +101,15 @@ copy from a 64-bit host can differ.
 |---|---|
 | `run.check(name, expected, task)` | The result equals `expected` |
 | `run.check_close(name, expected, tolerance, task)` | `|result − expected| ≤ tolerance`, for `f64` |
-| `run.check_within_budget(name, expected, budget_microseconds, task)` | The result equals `expected`, and the time is not above the budget |
+| `run.check_within_budget(name, expected, budget, task)` | The result equals `expected`, and the time is not above the limit of `budget` for the board |
 
 - `task` runs one time, and each call prints a line with the time and the stack.
+- A `Budget` has one limit in microseconds for each board:
+
+  ```rust
+  const PARSE_BUDGET: Budget = Budget { nucleo_f411re: 40, raspberry_pi_pico_2: 30, xiao_esp32c3: 35 };
+  ```
+
 - The result must have `PartialEq` and `Display`. To test more than one value, return a `bool`:
 
   ```rust
@@ -98,6 +125,7 @@ copy from a 64-bit host can differ.
 - A name and a result cannot hold a space. Each one that does ends the run at exit 7.
 - If an answer is incorrect, the line also holds `expected=`.
 - To find an expected value, run the check with any value, then read `answer` from the log.
+- `run::BOARD` is the name of the board of the build, for code that differs between the boards.
 
 To test the `sha2` crate:
 
@@ -123,19 +151,20 @@ To test the `sha2` crate:
    });
    ```
 
-4. Push. The job log shows the check line.
+4. Push. The job log shows the check line of each board.
 
 ## Build errors
 
 | Text in the build log | Correction |
 |---|---|
+| `HILSHARE_BOARD is not set` | Build with `./build-tab.sh` |
 | `can't find crate for std` | A dependency uses `std`. Set `default-features = false`. Many crates then need `features = ["alloc"]` |
 | `requires rustc` | The crate needs a newer Rust. Change `channel` in `rust-toolchain.toml` and `rust-version` in `Cargo.toml`, then measure each budget again |
-| `will not fit in region` | The stack, the heap and the static data are above 60 KB. Make `ARENA_SIZE` or the stack smaller |
+| `will not fit in region` | The stack, the heap and the static data are above the RAM limit of a board. Make `ARENA_SIZE` or the stack smaller |
 | `no method named`, for `sqrt` or another math function | `core` has no such math. Use the `libm` crate, or `num-traits` with its `libm` feature |
-| `AtomicU64` not found | This core has no 64-bit atomics. Use `portable-atomic` with the features `fallback` and `unsafe-assume-single-core`. A Tock process has one thread |
-| `target is not supported` from `getrandom` | The board has no source of random numbers. Give the library a fixed seed, and disable its `getrandom` feature |
-| A failure in a crate that compiles C | Add a step with `sudo apt-get install --yes gcc-arm-none-eabi` to `board.yml` |
+| `AtomicU64` not found | These cores have no 64-bit atomics. Use `portable-atomic` with the features `fallback` and `unsafe-assume-single-core`. A Tock process has one thread |
+| `target is not supported` from `getrandom` | The boards have no source of random numbers. Give the library a fixed seed, and disable its `getrandom` feature |
+| A failure in a crate that compiles C | Add a step with `sudo apt-get install --yes gcc-arm-none-eabi gcc-riscv64-unknown-elf` to `board.yml` |
 
 ## Read a failure
 
@@ -149,36 +178,44 @@ To test the `sha2` crate:
 | 8 | Three attempts gave no verdict | The app printed no `HILSHARE_START_EXECUTION` and did not exit. Look for a hang before the first check |
 | 9 | The app faulted | Read `reason`, `addr` and `pc` on the fault line |
 
-A panic ends the run, so the later checks do not run. The check lines above the panic stay in the
-log.
+Each board gives its own exit code, and the step summary has one section for each board. A panic
+ends the run, so the later checks do not run. The check lines above the panic stay in the log.
 
-To find the source line of a fault, download the artifact `my-app-elf` from the workflow run, then run
-this command with the value of `pc`. `-i` also prints each inlined function, so `main` is in the output:
+To find the source line of a fault, download the artifact `my-app-elf` from the workflow run. Then
+run the command of the board with the value of `pc`. `-i` also prints each inlined function, so
+`main` is in the output:
 
 ```sh
-arm-none-eabi-addr2line -f -i -C -e my-app <pc>
+arm-none-eabi-addr2line -f -i -C -e my-app-nucleo-f411re.elf <pc>
+arm-none-eabi-addr2line -f -i -C -e my-app-raspberry-pi-pico-2.elf <pc>
+riscv64-unknown-elf-addr2line -f -i -C -e my-app-xiao-esp32c3.elf <pc>
 ```
 
-A stack overflow writes below the app RAM, so it gives exit 9. `reason` is `mpu_stacking` or
-`mpu_data`. If the fault line has `addr`, its value is just below `0x20008000`. The line has no `pc`,
-because the stack holds no exception frame.
+A stack overflow writes below the app RAM, so it gives exit 9:
+
+| Board | `reason` | `addr` | `pc` |
+|---|---|---|---|
+| Nucleo-F411RE | `mpu_stacking` or `mpu_data` | Just below `0x20008000`, for example `0x20007ff8` | Absent, because the stack holds no exception frame |
+| Raspberry Pi Pico 2 | `mpu_stacking` or `mpu_data` | Just below `0x20008000`, for example `0x20007ff8` | Absent, because the stack holds no exception frame |
+| XIAO ESP32-C3 | `pmp_store` | Just below `0x3FCA0000`, for example `0x3fc9ff5c` | Present |
 
 ## Use your runs
 
-An owner has 20 runs in a day, for all its repositories. Each push to `main` and each push to a pull
-request uses one run. A new push to a pull request replaces its queued job, and a job that does not
-start uses no run. To keep a commit from a run, add `[skip ci]` to its message. Do not use
-`paths-ignore` with a required check, because GitHub leaves that check pending for a skipped workflow.
+An owner has 60 runs in a day, for all its repositories. Each board of a push is one run, so each push
+to `main` and each push to a pull request uses three runs. A new push to a pull request replaces its
+queued job, and a job that does not start uses no run. To keep a commit from a run, add `[skip ci]`
+to its message. Do not use `paths-ignore` with a required check, because GitHub leaves that check
+pending for a skipped workflow.
 
 ## The rules of a run
 
 - A run has 10 s from the boot line to the exit line, and a sleep counts. The run ends after that
   time.
-- `cycles` must not time a section that sleeps. The CPU sleeps in `WFI`, and the debug probe controls
-  whether `CYCCNT` counts there. Time such a section with the ticks of the alarm driver, driver
-  number `0x0`. Command 1 of that driver gives the tick rate.
-- A probe reset halts the core for about 24 ms. The alarm counts through the halt, and `CYCCNT` does
-  not. An app that compares the two must wait 100 ms after the reset.
+- `cycles` must not time a section that sleeps. The CPU sleeps in `WFI`, and on the Nucleo-F411RE
+  the debug probe controls whether `CYCCNT` counts there. Time such a section with the ticks of the
+  alarm driver, driver number `0x0`. Command 1 of that driver gives the tick rate.
+- On the Nucleo-F411RE, a probe reset halts the core for about 24 ms. The alarm counts through the
+  halt, and `CYCCNT` does not. An app that compares the two must wait 100 ms after the reset.
 - A timed section starts from a cold cache. To time it warm, run it one time before you time it.
 - The kernel runs a timer at the end of each 100 ms timeslice, so a task above 100 ms includes kernel
   time. The `timeslices` field of the exit line gives the count.
@@ -193,14 +230,15 @@ the [terms](https://github.com/hilshare/action/blob/main/TERMS.md).
 ## Output
 
 A run on a Nucleo-F411RE with HILShare kernel `0.2.0`. `␞` is the byte `0x1E`. The kernel prints the
-first line and the last line, and the app prints the other lines.
+first line and the last line, and the app prints the other lines. The other boards print the same
+lines with their own figures.
 
 ```
 ␞HILSHARE_KERNEL_BOOT version=0.2.0 clock_hz=100000000
 HILSHARE_START_EXECUTION
 HILSHARE_FIRMWARE=0.1.0
 running crc32
-HILSHARE_CHECK name=crc32 status=PASS answer=414fa339 cycles=1295 us=12.95 overhead_us=15.31 budget_us=15 stack_bytes=512
+HILSHARE_CHECK name=crc32 status=PASS answer=414fa339 cycles=1295 us=12.95 overhead_us=15.29 budget_us=15 stack_bytes=512
 HILSHARE_CHECKS_PASSED=1/1
 HILSHARE_RESULT=PASS
 ␞HILSHARE_KERNEL_APP_EXIT name=my-app code=0 flash=16384 ram=32768 stack=472 heap=0 grants=1196 syscalls=215 timeslices=0
@@ -208,18 +246,20 @@ HILSHARE_RESULT=PASS
 
 ## Budgets
 
-A budget is optional. Each budget here is `ceil(1.1 × us)` of the figure on a Nucleo-F411RE with
-HILShare kernel `0.2.0`. Measure each budget again after a change to the toolchain, the kernel
-version, `Cargo.lock`, the release profile or `.cargo/config.toml`. A kernel change can turn a budget
-red with no commit of yours, and the release notes of the
+A budget is optional. Each budget here is `ceil(1.1 × us)` of the figure on its board with HILShare
+kernel `0.2.0`. Measure each budget again after a change to the toolchain, the kernel version,
+`Cargo.lock`, the release profile or `.cargo/config.toml`. A kernel change can turn a budget red with
+no commit of yours, and the release notes of the
 [action](https://github.com/hilshare/action/releases) give each kernel change.
 
 In about one run in ten, `overhead_us` is up to 0.7 µs higher, and `us` is lower by the same amount.
 Set a budget from the value that most runs give.
 
-| Task | `us` | `budget_us` |
-|---|---|---|
-| `crc32` | 12.95 | 15 |
+| Task | Board | `us` | `budget_us` |
+|---|---|---|---|
+| `crc32` | Nucleo-F411RE | 12.95 | 15 |
+| `crc32` | Raspberry Pi Pico 2 | 30.82 | 34 |
+| `crc32` | XIAO ESP32-C3 | 23.08 | 26 |
 
 ## Licence
 
