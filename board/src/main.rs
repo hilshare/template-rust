@@ -17,7 +17,7 @@ const TEXT: &[u8] = b"The quick brown fox jumps over the lazy dog";
 const CRC32_EXPECTED: u32 = 0x414F_A339;
 const CRC32_BUDGET: Budget = Budget {
     nucleo_f411re: 15,
-    raspberry_pi_pico_2: 34,
+    raspberry_pi_pico_2: 38,
     xiao_esp32c3: 26,
 };
 

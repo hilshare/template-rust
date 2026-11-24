@@ -87,11 +87,12 @@ run here.
 - A sleep counts in the time.
 - Your test data goes in flash, for example with `include_bytes!`. A run has no input.
 
-Floating-point math runs in software on each board. Tock does not save the FPU state on a Cortex-M,
-the kernel of the Pico 2 turns its FPU off, and the RV32IMC core has no FPU. The results are correct,
-and the code takes more time than firmware that uses an FPU. Do not build for
-`thumbv7em-none-eabihf`, because an FPU instruction faults. `usize` has 32 bits, so a value that you
-copy from a 64-bit host can differ.
+The template builds for `thumbv7em-none-eabi`, so floating-point math runs in software on each board.
+The results are correct, and the code takes more time than firmware that uses an FPU. On the
+Nucleo-F411RE and the Raspberry Pi Pico 2, the FPU is on, and an app can build for
+`thumbv7em-none-eabihf`. That FPU is single precision, so `f64` stays in software. For that target,
+libtock-rs gives a warning: its system calls clobber D16–D31, which this FPU does not have. The
+RV32IMC core has no FPU. `usize` has 32 bits, so a value that you copy from a 64-bit host can differ.
 
 ## Write your checks
 
@@ -229,16 +230,16 @@ the [terms](https://github.com/hilshare/action/blob/main/TERMS.md).
 
 ## Output
 
-A run on a Nucleo-F411RE with HILShare kernel `0.2.0`. `␞` is the byte `0x1E`. The kernel prints the
+A run on a Nucleo-F411RE with HILShare kernel `0.3.0`. `␞` is the byte `0x1E`. The kernel prints the
 first line and the last line, and the app prints the other lines. The other boards print the same
 lines with their own figures.
 
 ```
-␞HILSHARE_KERNEL_BOOT version=0.2.0 clock_hz=100000000
+␞HILSHARE_KERNEL_BOOT version=0.3.0 clock_hz=100000000
 HILSHARE_START_EXECUTION
 HILSHARE_FIRMWARE=0.1.0
 running crc32
-HILSHARE_CHECK name=crc32 status=PASS answer=414fa339 cycles=1295 us=12.95 overhead_us=15.29 budget_us=15 stack_bytes=512
+HILSHARE_CHECK name=crc32 status=PASS answer=414fa339 cycles=1295 us=12.95 overhead_us=15.32 budget_us=15 stack_bytes=512
 HILSHARE_CHECKS_PASSED=1/1
 HILSHARE_RESULT=PASS
 ␞HILSHARE_KERNEL_APP_EXIT name=my-app code=0 flash=16384 ram=32768 stack=472 heap=0 grants=1196 syscalls=215 timeslices=0
@@ -247,8 +248,9 @@ HILSHARE_RESULT=PASS
 ## Budgets
 
 A budget is optional. Each budget here is `ceil(1.1 × us)` of the figure on its board with HILShare
-kernel `0.2.0`. Measure each budget again after a change to the toolchain, the kernel version,
-`Cargo.lock`, the release profile or `.cargo/config.toml`. A kernel change can turn a budget red with
+kernel `0.3.0` on the Nucleo-F411RE and the Raspberry Pi Pico 2, and `0.2.0` on the XIAO ESP32-C3.
+Measure each budget again after a change to the toolchain, the kernel version, `Cargo.lock`, the
+release profile or `.cargo/config.toml`. A kernel change can turn a budget red with
 no commit of yours, and the release notes of the
 [action](https://github.com/hilshare/action/releases) give each kernel change.
 
@@ -258,7 +260,7 @@ Set a budget from the value that most runs give.
 | Task | Board | `us` | `budget_us` |
 |---|---|---|---|
 | `crc32` | Nucleo-F411RE | 12.95 | 15 |
-| `crc32` | Raspberry Pi Pico 2 | 30.82 | 34 |
+| `crc32` | Raspberry Pi Pico 2 | 34.48 | 38 |
 | `crc32` | XIAO ESP32-C3 | 23.08 | 26 |
 
 ## Licence
