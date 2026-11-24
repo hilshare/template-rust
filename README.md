@@ -230,12 +230,12 @@ the [terms](https://github.com/hilshare/action/blob/main/TERMS.md).
 
 ## Output
 
-A run on a Nucleo-F411RE with HILShare kernel `0.3.0`. `␞` is the byte `0x1E`. The kernel prints the
+A run on a Nucleo-F411RE with HILShare kernel `0.3.1`. `␞` is the byte `0x1E`. The kernel prints the
 first line and the last line, and the app prints the other lines. The other boards print the same
 lines with their own figures.
 
 ```
-␞HILSHARE_KERNEL_BOOT version=0.3.0 clock_hz=100000000
+␞HILSHARE_KERNEL_BOOT version=0.3.1 clock_hz=100000000
 HILSHARE_START_EXECUTION
 HILSHARE_FIRMWARE=0.1.0
 running crc32
@@ -248,7 +248,7 @@ HILSHARE_RESULT=PASS
 ## Budgets
 
 A budget is optional. Each budget here is `ceil(1.1 × us)` of the figure on its board with HILShare
-kernel `0.3.0` on the Nucleo-F411RE and the Raspberry Pi Pico 2, and `0.2.0` on the XIAO ESP32-C3.
+kernel `0.3.1` on the Nucleo-F411RE, `0.3.0` on the Raspberry Pi Pico 2 and `0.2.0` on the XIAO ESP32-C3.
 Measure each budget again after a change to the toolchain, the kernel version, `Cargo.lock`, the
 release profile or `.cargo/config.toml`. A kernel change can turn a budget red with
 no commit of yours, and the release notes of the
