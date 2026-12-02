@@ -1,7 +1,9 @@
 name: Board
 
 # This workflow builds the TAB on a hosted runner and runs it on a physical board through the
-# HILShare service. The job needs no secret.
+# HILShare service. The build job runs the code of the repository with no OIDC token. The board
+# job runs the action on the TAB of the build job, and no code of the repository. Neither job
+# needs a secret.
 
 on:
   push:
@@ -24,17 +26,14 @@ defaults:
     working-directory: board
 
 jobs:
-  board:
-    name: board
+  build:
+    name: build
     runs-on: ubuntu-24.04
-    # 20 minutes for the build, and for each of the three boards 60 for the queue and 12 for a
-    # job on the board.
-    timeout-minutes: 236
+    timeout-minutes: 20
     permissions:
       contents: read
-      id-token: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # rust-toolchain.toml gives the toolchain.
@@ -42,7 +41,7 @@ jobs:
         run: rustup toolchain install
       - name: Restore elf2tab
         id: elf2tab
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/elf2tab
           key: elf2tab-0.13.0-ubuntu-24.04
@@ -51,18 +50,42 @@ jobs:
         run: cargo install elf2tab --version 0.13.0 --locked
       - name: Build the TAB
         run: ./build-tab.sh
+      - name: Upload the TAB
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: my-app-tab
+          path: board/target/tab/*.tab
+          if-no-files-found: error
+          retention-days: 7
       # The ELF of a board turns the `pc` of a fault into a source line.
       - name: Upload the ELFs
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: my-app-elf
           path: board/target/tab/*.elf
           retention-days: 7
-      # A pull request from a fork or from Dependabot gets no OIDC token. The job stays green with
+
+  board:
+    name: board
+    needs: build
+    runs-on: ubuntu-24.04
+    # The boards of the list run at one time: 60 minutes for the queue and 12 for a job on the
+    # board.
+    timeout-minutes: 80
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download the TAB
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: my-app-tab
+          path: tab
+      # A pull request from a fork or from Dependabot gets no OIDC token. The check stays green with
       # the build alone, and the app gets its board run after the merge.
       - name: Run on the board
         if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') }}
         uses: hilshare/action@v1
         with:
-          app: board/target/tab/my-app.tab
+          app: tab/my-app.tab
           board: nucleo-f411re, raspberry-pi-pico-2, xiao-esp32c3

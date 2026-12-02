@@ -165,7 +165,7 @@ To test the `sha2` crate:
 | `no method named`, for `sqrt` or another math function | `core` has no such math. Use the `libm` crate, or `num-traits` with its `libm` feature |
 | `AtomicU64` not found | These cores have no 64-bit atomics. Use `portable-atomic` with the features `fallback` and `unsafe-assume-single-core`. A Tock process has one thread |
 | `target is not supported` from `getrandom` | The boards have no source of random numbers. Give the library a fixed seed, and disable its `getrandom` feature |
-| A failure in a crate that compiles C | Add a step with `sudo apt-get install --yes gcc-arm-none-eabi gcc-riscv64-unknown-elf` to `board.yml` |
+| A failure in a crate that compiles C | Add a step with `sudo apt-get install --yes gcc-arm-none-eabi gcc-riscv64-unknown-elf` to the `build` job of `board.yml` |
 
 ## Read a failure
 
@@ -230,16 +230,17 @@ the [terms](https://github.com/hilshare/action/blob/main/TERMS.md).
 
 ## Output
 
-A run on a Nucleo-F411RE with HILShare kernel `0.3.1`. `␞` is the byte `0x1E`. The kernel prints the
-first line and the last line, and the app prints the other lines. The other boards print the same
+A run on a Nucleo-F411RE with HILShare kernel `0.4.0`. `␞` is the byte `0x1E`. The kernel prints the
+lines that start with `␞`, and the app prints the other lines. The other boards print the same
 lines with their own figures.
 
 ```
-␞HILSHARE_KERNEL_BOOT version=0.3.1 clock_hz=100000000
+␞HILSHARE_KERNEL_BOOT version=0.4.0 clock_hz=100000000
+␞HILSHARE_KERNEL_APP_START name=my-app
 HILSHARE_START_EXECUTION
 HILSHARE_FIRMWARE=0.1.0
 running crc32
-HILSHARE_CHECK name=crc32 status=PASS answer=414fa339 cycles=1295 us=12.95 overhead_us=15.32 budget_us=15 stack_bytes=512
+HILSHARE_CHECK name=crc32 status=PASS answer=414fa339 cycles=1297 us=12.97 overhead_us=15.55 budget_us=15 stack_bytes=512
 HILSHARE_CHECKS_PASSED=1/1
 HILSHARE_RESULT=PASS
 ␞HILSHARE_KERNEL_APP_EXIT name=my-app code=0 flash=16384 ram=32768 stack=472 heap=0 grants=1196 syscalls=215 timeslices=0
@@ -247,8 +248,8 @@ HILSHARE_RESULT=PASS
 
 ## Budgets
 
-A budget is optional. Each budget here is `ceil(1.1 × us)` of the figure on its board with HILShare
-kernel `0.3.1` on the Nucleo-F411RE, `0.3.0` on the Raspberry Pi Pico 2 and `0.2.0` on the XIAO ESP32-C3.
+A budget is optional. Each budget here is `ceil(1.1 × us)` of a figure on its board. On HILShare
+kernel `0.4.0`, each figure is below its budget.
 Measure each budget again after a change to the toolchain, the kernel version, `Cargo.lock`, the
 release profile or `.cargo/config.toml`. A kernel change can turn a budget red with
 no commit of yours, and the release notes of the
