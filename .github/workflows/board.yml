@@ -88,4 +88,4 @@ jobs:
         uses: hilshare/action@v1
         with:
           app: tab/my-app.tab
-          board: nucleo-f411re, raspberry-pi-pico-2, xiao-esp32c3
+          board: nucleo-f411re, raspberry-pi-pico-2, xiao-esp32c3, nrf52840-dk, nucleo-h753zi

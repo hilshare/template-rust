@@ -1,9 +1,9 @@
 # HILShare template for Rust
 
 This repository holds a Tock app in Rust for the [HILShare](https://github.com/hilshare/action)
-boards. Each push to `main` builds the app on a hosted runner and runs it on three physical boards: a
-Nucleo-F411RE, a Raspberry Pi Pico 2 and a XIAO ESP32-C3. The result is a check on your commit. You
-need no board, no token and no secret.
+boards. Each push to `main` builds the app on a hosted runner and runs it on five physical boards: a
+Nucleo-F411RE, a Raspberry Pi Pico 2, a XIAO ESP32-C3, an nRF52840-DK and a Nucleo-H753ZI. The result
+is a check on your commit. You need no board, no token and no secret.
 
 ## Use
 
@@ -57,6 +57,8 @@ board, with `HILSHARE_BOARD` set to the board name:
 | `nucleo-f411re` | `thumbv7em-none-eabi` | `0x08040000` | `0x20008000` | `cortex-m4` |
 | `raspberry-pi-pico-2` | `thumbv7em-none-eabi` | `0x10040000` | `0x20008000` | `cortex-m4.0x10040080.0x20008000` |
 | `xiao-esp32c3` | `riscv32imc-unknown-none-elf` | `0x42100000` | `0x3FCA0000` | `rv32imc.0x42100080.0x3FCA0000` |
+| `nrf52840-dk` | `thumbv7em-none-eabi` | `0x00040000` | `0x20010000` | `cortex-m4.0x00040080.0x20010000` |
+| `nucleo-h753zi` | `thumbv7em-none-eabi` | `0x08100000` | `0x20008000` | `cortex-m7` |
 
 A `cargo build` with no `HILSHARE_BOARD` stops with an error. `build-tab.sh` builds each TBF for
 kernel version 2.3, the version that the Tock release-2.3.0 kernel reports. A TAB with other values
@@ -69,18 +71,18 @@ and an alarm. The app runs unprivileged, in its own flash and RAM. It cannot use
 interrupt or a register of the core, and such an access faults. A driver, an RTOS or a HAL does not
 run here.
 
-| Limit | Nucleo-F411RE | Raspberry Pi Pico 2 | XIAO ESP32-C3 |
-|---|---|---|---|
-| Core | Cortex-M4F at 100 MHz | Cortex-M33 at 150 MHz | RV32IMC at 160 MHz |
-| Flash | 255 KB | 511 KB | 511 KB |
-| RAM for the stack, the heap and the static data | 60 KB | 484 KB | 248 KB |
-| Stack | 16 KB | 16 KB | 16 KB |
-| Heap | 8 KB | 8 KB | 8 KB |
-| Time | 10 s, about 10⁹ cycles | 10 s, about 1.5 × 10⁹ cycles | 10 s, about 1.6 × 10⁹ cycles |
-| Console | A check takes about 8 ms, so one run holds about 1200 checks | Not measured | Not measured |
+| Limit | Nucleo-F411RE | Raspberry Pi Pico 2 | XIAO ESP32-C3 | nRF52840-DK | Nucleo-H753ZI |
+|---|---|---|---|---|---|
+| Core | Cortex-M4F at 100 MHz | Cortex-M33 at 150 MHz | RV32IMC at 160 MHz | Cortex-M4F at 64 MHz | Cortex-M7 at 400 MHz |
+| Flash | 255 KB | 511 KB | 511 KB | 255 KB | 511 KB |
+| RAM for the stack, the heap and the static data | 60 KB | 484 KB | 248 KB | 60 KB | 60 KB |
+| Stack | 16 KB | 16 KB | 16 KB | 16 KB | 16 KB |
+| Heap | 8 KB | 8 KB | 8 KB | 8 KB | 8 KB |
+| Time | 10 s, about 10⁹ cycles | 10 s, about 1.5 × 10⁹ cycles | 10 s, about 1.6 × 10⁹ cycles | 10 s, about 6.4 × 10⁸ cycles | 10 s, about 4 × 10⁹ cycles |
+| Console | A check takes about 8 ms, so one run holds about 1200 checks | Not measured | Not measured | Not measured | Not measured |
 
 - The link fails above the RAM limit of a board. Each board must fit, so the Nucleo-F411RE sets the
-  limit of an app that runs on the three boards.
+  limit of an app that runs on the five boards.
 - To change the stack, change `STACK_SIZE` in `board/src/run.rs` and `--stack` in `build-tab.sh`
   together. To change the heap, change `ARENA_SIZE` in `board/src/allocator.rs`. The allocator never
   frees.
@@ -89,7 +91,7 @@ run here.
 
 The template builds for `thumbv7em-none-eabi`, so floating-point math runs in software on each board.
 The results are correct, and the code takes more time than firmware that uses an FPU. On the
-Nucleo-F411RE and the Raspberry Pi Pico 2, the FPU is on, and an app can build for
+Nucleo-F411RE, the Raspberry Pi Pico 2 and the nRF52840-DK, the FPU is on, and an app can build for
 `thumbv7em-none-eabihf`. That FPU is single precision, so `f64` stays in software. For that target,
 libtock-rs gives a warning: its system calls clobber D16–D31, which this FPU does not have. The
 RV32IMC core has no FPU. `usize` has 32 bits, so a value that you copy from a 64-bit host can differ.
@@ -108,7 +110,7 @@ RV32IMC core has no FPU. `usize` has 32 bits, so a value that you copy from a 64
 - A `Budget` has one limit in microseconds for each board:
 
   ```rust
-  const PARSE_BUDGET: Budget = Budget { nucleo_f411re: 40, raspberry_pi_pico_2: 30, xiao_esp32c3: 35 };
+  const PARSE_BUDGET: Budget = Budget { nucleo_f411re: 40, raspberry_pi_pico_2: 30, xiao_esp32c3: 35, nrf52840_dk: 60, nucleo_h753zi: 10 };
   ```
 
 - The result must have `PartialEq` and `Display`. To test more than one value, return a `bool`:
@@ -190,6 +192,8 @@ run the command of the board with the value of `pc`. `-i` also prints each inlin
 arm-none-eabi-addr2line -f -i -C -e my-app-nucleo-f411re.elf <pc>
 arm-none-eabi-addr2line -f -i -C -e my-app-raspberry-pi-pico-2.elf <pc>
 riscv64-unknown-elf-addr2line -f -i -C -e my-app-xiao-esp32c3.elf <pc>
+arm-none-eabi-addr2line -f -i -C -e my-app-nrf52840-dk.elf <pc>
+arm-none-eabi-addr2line -f -i -C -e my-app-nucleo-h753zi.elf <pc>
 ```
 
 A stack overflow writes below the app RAM, so it gives exit 9:
@@ -199,11 +203,13 @@ A stack overflow writes below the app RAM, so it gives exit 9:
 | Nucleo-F411RE | `mpu_stacking` or `mpu_data` | Just below `0x20008000`, for example `0x20007ff8` | Absent, because the stack holds no exception frame |
 | Raspberry Pi Pico 2 | `mpu_stacking` or `mpu_data` | Just below `0x20008000`, for example `0x20007ff8` | Absent, because the stack holds no exception frame |
 | XIAO ESP32-C3 | `pmp_store` | Just below `0x3FCA0000`, for example `0x3fc9ff5c` | Present |
+| nRF52840-DK | `mpu_stacking` or `mpu_data` | Just below `0x20010000`, for example `0x2000fff8` | Absent, because the stack holds no exception frame |
+| Nucleo-H753ZI | `mpu_stacking` or `mpu_data` | Just below `0x20008000`, for example `0x20007ff8` | Absent, because the stack holds no exception frame |
 
 ## Use your runs
 
 An owner has 60 runs in a day, for all its repositories. Each board of a push is one run, so each push
-to `main` and each push to a pull request uses three runs. A new push to a pull request replaces its
+to `main` and each push to a pull request uses five runs. A new push to a pull request replaces its
 queued job, and a job that does not start uses no run. To keep a commit from a run, add `[skip ci]`
 to its message. Do not use `paths-ignore` with a required check, because GitHub leaves that check
 pending for a skipped workflow.
@@ -263,6 +269,8 @@ Set a budget from the value that most runs give.
 | `crc32` | Nucleo-F411RE | 12.95 | 15 |
 | `crc32` | Raspberry Pi Pico 2 | 34.48 | 38 |
 | `crc32` | XIAO ESP32-C3 | 23.08 | 26 |
+| `crc32` | nRF52840-DK | 48.98 | 54 |
+| `crc32` | Nucleo-H753ZI | 6.17 | 7 |
 
 ## Licence
 
