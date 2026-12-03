@@ -210,7 +210,7 @@ A stack overflow writes below the app RAM, so it gives exit 9:
 
 An owner has 60 runs in a day, for all its repositories. Each board of a push is one run, so each push
 to `main` and each push to a pull request uses five runs. A new push to a pull request replaces its
-queued job, and a job that does not start uses no run. To keep a commit from a run, add `[skip ci]`
+queued job. A cancelled or expired job counts as a run. To keep a commit from a run, add `[skip ci]`
 to its message. Do not use `paths-ignore` with a required check, because GitHub leaves that check
 pending for a skipped workflow.
 
@@ -236,12 +236,12 @@ the [terms](https://github.com/hilshare/action/blob/main/TERMS.md).
 
 ## Output
 
-A run on a Nucleo-F411RE with HILShare kernel `0.4.0`. `␞` is the byte `0x1E`. The kernel prints the
+A run on a Nucleo-F411RE with HILShare kernel `0.4.1`. `␞` is the byte `0x1E`. The kernel prints the
 lines that start with `␞`, and the app prints the other lines. The other boards print the same
 lines with their own figures.
 
 ```
-␞HILSHARE_KERNEL_BOOT version=0.4.0 clock_hz=100000000
+␞HILSHARE_KERNEL_BOOT version=0.4.1 clock_hz=100000000
 ␞HILSHARE_KERNEL_APP_START name=my-app
 HILSHARE_START_EXECUTION
 HILSHARE_FIRMWARE=0.1.0
@@ -255,7 +255,7 @@ HILSHARE_RESULT=PASS
 ## Budgets
 
 A budget is optional. Each budget here is `ceil(1.1 × us)` of a figure on its board. On HILShare
-kernel `0.4.0`, each figure is below its budget.
+kernel `0.4.1`, each figure is below its budget.
 Measure each budget again after a change to the toolchain, the kernel version, `Cargo.lock`, the
 release profile or `.cargo/config.toml`. A kernel change can turn a budget red with
 no commit of yours, and the release notes of the

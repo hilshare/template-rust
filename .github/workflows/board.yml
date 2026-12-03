@@ -15,7 +15,7 @@ on:
 permissions:
   contents: read
 
-# A new push to a pull request replaces its queued job. A job that does not start uses no run.
+# A new push to a pull request replaces its queued job. A cancelled or expired job counts as a run.
 concurrency:
   group: board-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
