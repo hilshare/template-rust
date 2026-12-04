@@ -20,7 +20,7 @@ const CRC32_BUDGET: Budget = Budget {
     raspberry_pi_pico_2: 38,
     xiao_esp32c3: 26,
     nrf52840_dk: 54,
-    nucleo_h753zi: 7,
+    nucleo_h753zi: 30,
 };
 
 /// The reflected CRC-32 of IEEE 802.3: polynomial `0xEDB88320`, one bit at a time.

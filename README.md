@@ -103,7 +103,7 @@ RV32IMC core has no FPU. `usize` has 32 bits, so a value that you copy from a 64
 | Call | The check passes if |
 |---|---|
 | `run.check(name, expected, task)` | The result equals `expected` |
-| `run.check_close(name, expected, tolerance, task)` | `|result − expected| ≤ tolerance`, for `f64` |
+| `run.check_close(name, expected, tolerance, task)` | `\|result − expected\| ≤ tolerance`, for `f64` |
 | `run.check_within_budget(name, expected, budget, task)` | The result equals `expected`, and the time is not above the limit of `budget` for the board |
 
 - `task` runs one time, and each call prints a line with the time and the stack.
@@ -155,6 +155,10 @@ To test the `sha2` crate:
    ```
 
 4. Push. The job log shows the check line of each board.
+
+[hilshare/examples](https://github.com/hilshare/examples) has three apps made from this template, each
+on the five boards: RustCrypto `sha2` and `aes`, an FFT of `microfft`, and three problems with fixed
+inputs.
 
 ## Build errors
 
@@ -254,8 +258,11 @@ HILSHARE_RESULT=PASS
 
 ## Budgets
 
-A budget is optional. Each budget here is `ceil(1.1 × us)` of a figure on its board. On HILShare
-kernel `0.4.1`, each figure is below its budget.
+A budget is optional. Each budget here is `ceil(1.1 × us)` of a figure on its board, except the
+budget of the Nucleo-H753ZI. On HILShare kernel `0.4.1`, each figure is below its budget. The
+Nucleo-H753ZI budget is 30 µs, because its kernel keeps the D-cache off. There, the time of `crc32`
+changes with the addresses of the code and the data, and a library that you add moves these
+addresses.
 Measure each budget again after a change to the toolchain, the kernel version, `Cargo.lock`, the
 release profile or `.cargo/config.toml`. A kernel change can turn a budget red with
 no commit of yours, and the release notes of the
@@ -270,7 +277,7 @@ Set a budget from the value that most runs give.
 | `crc32` | Raspberry Pi Pico 2 | 34.48 | 38 |
 | `crc32` | XIAO ESP32-C3 | 23.08 | 26 |
 | `crc32` | nRF52840-DK | 48.98 | 54 |
-| `crc32` | Nucleo-H753ZI | 6.17 | 7 |
+| `crc32` | Nucleo-H753ZI | 6.17 | 30 |
 
 ## Licence
 
