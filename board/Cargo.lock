@@ -3,6 +3,14 @@
 version = 4
 
 [[package]]
+name = "hilshare-run"
+version = "0.1.0"
+source = "git+https://github.com/hilshare/run?tag=v0.1.0#b34fbf0e7acf7d872e2b2f8c9b1ec1fe8dff9493"
+dependencies = [
+ "libtock",
+]
+
+[[package]]
 name = "libm"
 version = "0.2.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -253,6 +261,7 @@ dependencies = [
 name = "my-app"
 version = "0.1.0"
 dependencies = [
+ "hilshare-run",
  "libtock",
  "libtock_build_scripts",
 ]

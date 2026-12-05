@@ -1,17 +1,20 @@
-//! CRC-32 of a fixed text, timed one time on the board. Replace `TEXT`, `crc32` and the check
-//! with your own checks. README.md gives the steps for a library.
+//! CRC-32 of a fixed text, timed on the board. Swap `TEXT`, `crc32` and the check for your
+//! own checks. README.md shows how to add a library.
 
 #![no_main]
 #![no_std]
 
 mod allocator;
-mod run;
 
+use core::hint::black_box;
+
+use hilshare_run::Hexadecimal;
 use libtock::console::Console;
 use libtock::runtime::set_main;
-use run::{Hexadecimal, Run};
 
 set_main! {main}
+// Keep this equal to `--stack` in build-tab.sh.
+hilshare_run::stack_size! {0x4000}
 
 const TEXT: &[u8] = b"The quick brown fox jumps over the lazy dog";
 const CRC32_EXPECTED: u32 = 0x414F_A339;
@@ -30,18 +33,19 @@ fn crc32(data: &[u8]) -> u32 {
 }
 
 fn main() {
-    let Some(mut run) = Run::start(Console::writer()) else {
+    let Some(mut run) = hilshare_run::start!(Console::writer()) else {
         return;
     };
-    run.check("crc32", Hexadecimal(CRC32_EXPECTED), || {
-        Hexadecimal(crc32(core::hint::black_box(TEXT)))
+    run.check("crc32").expect(Hexadecimal(CRC32_EXPECTED), || {
+        Hexadecimal(crc32(black_box(TEXT)))
     });
-    // To fail a check when it gets slow, give it a time budget in microseconds. A board that the
-    // budget leaves out has no limit:
+    // Want the check to fail when it gets slow? Give it a budget in microseconds. Boards you
+    // leave out have no limit. `.samples(10)` or `.warm_up(0)` change how it's timed:
     //
-    // const CRC32_BUDGET: run::Budget = run::Budget { nucleo_f411re: 15, ..run::Budget::UNLIMITED };
-    // run.check_within_budget("crc32", Hexadecimal(CRC32_EXPECTED), CRC32_BUDGET, || {
-    //     Hexadecimal(crc32(core::hint::black_box(TEXT)))
-    // });
+    // const CRC32_BUDGET: hilshare_run::Budget =
+    //     hilshare_run::Budget { nucleo_f411re: 15, ..hilshare_run::Budget::UNLIMITED };
+    // run.check("crc32")
+    //     .budget(CRC32_BUDGET)
+    //     .expect(Hexadecimal(CRC32_EXPECTED), || Hexadecimal(crc32(black_box(TEXT))));
     run.finish();
 }
