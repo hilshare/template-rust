@@ -4,9 +4,9 @@
 [![Board](https://github.com/hilshare/template-rust/actions/workflows/board.yml/badge.svg)](https://github.com/hilshare/template-rust/actions/workflows/board.yml)
 
 Push your Rust code, and it runs on five real dev boards on my desk: a Nucleo-F411RE, a Raspberry
-Pi Pico 2, a XIAO ESP32-C3, an nRF52840-DK and a Nucleo-H753ZI. The result is a check on your
-commit. You need no board, no token and no secret, and it is free. Your GitHub
-account must be 30 days old or more.
+Pi Pico 2, a XIAO ESP32-C3, an nRF52840-DK and a Nucleo-H753ZI. The result shows up as a check on
+your commit, in about 2 minutes when the queue is empty. You need no board, no token and no secret,
+and it is free. Your GitHub account must be 30 days old or more.
 
 ## Use
 
@@ -51,7 +51,8 @@ To run on fewer boards, remove the board from `BOARDS` in `board/build-tab.sh`. 
 
 ## Build
 
-`build-tab.sh` makes your app file, a TAB, with one build for each board in one file.
+`build-tab.sh` makes your app file, a TAB. A TAB holds one TBF for each board, and a TBF is your
+app, built for the core and the addresses of one board.
 
 Install Rust with [rustup](https://rustup.rs). On the first build, `rust-toolchain.toml` installs
 Rust 1.92 and the two targets.
@@ -88,13 +89,13 @@ message tells you the fix.
 ## What a run can test
 
 Your code runs as an app on [Tock](https://github.com/tock/tock), an embedded operating system
-written in Rust. Tock isolates each app with hardware memory protection. Thus a bug in your app
-stops only your app, and the board stays up.
+written in Rust. Tock keeps each app in its own memory with the memory protection hardware of the
+chip. If your app crashes, only your app stops, and the board stays up for the next person.
 
-A run tests code that computes. The kernel gives an app a console, a cycle counter, the clock rate
-and an alarm. The app runs unprivileged, in its own flash and RAM. It cannot use a peripheral, an
-interrupt or a register of the core, and such an access faults. A driver, an RTOS or a HAL does not
-run here.
+HILShare is for code that computes: algorithms, parsers, crypto, math. The kernel gives an app a
+console, a cycle counter, the clock rate and an alarm. The app runs unprivileged, in its own flash
+and RAM. It cannot touch a peripheral, an interrupt or a register of the core, and such an access
+faults. So drivers, an RTOS or a HAL do not run here.
 
 | Limit | Nucleo-F411RE | Raspberry Pi Pico 2 | XIAO ESP32-C3 | nRF52840-DK | Nucleo-H753ZI |
 |---|---|---|---|---|---|
@@ -317,11 +318,11 @@ Set a budget from the value that most runs give.
 
 ## Show your results
 
-All green? 🎉 Show your results in
+All green? Show your results in
 [Show and tell](https://github.com/orgs/hilshare/discussions/categories/show-and-tell), and add the
 badge to your README. Did HILShare help a paper, a class or a blog post?
 [Cite it](https://github.com/hilshare/action#cite-hilshare).
 
 ## Licence
 
-Apache License 2.0. Refer to [LICENSE](LICENSE).
+Apache License 2.0, in [LICENSE](LICENSE).
