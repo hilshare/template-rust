@@ -39,6 +39,15 @@ jobs:
       # rust-toolchain.toml gives the toolchain.
       - name: Toolchain
         run: rustup toolchain install
+      # The registry, the git checkout of libtock-rs and the build of each board.
+      - name: Restore the Cargo cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            board/target
+          key: cargo-${{ hashFiles('board/Cargo.lock', 'board/rust-toolchain.toml') }}
       - name: Restore elf2tab
         id: elf2tab
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -81,11 +90,8 @@ jobs:
         with:
           name: my-app-tab
           path: tab
-      # A pull request from a fork or from Dependabot gets no OIDC token. The check stays green with
-      # the build alone, and the app gets its board run after the merge.
       - name: Run on the board
-        if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') }}
         uses: hilshare/action@v1
         with:
           app: tab/my-app.tab
-          board: nucleo-f411re, raspberry-pi-pico-2, xiao-esp32c3, nrf52840-dk, nucleo-h753zi
+          board: all

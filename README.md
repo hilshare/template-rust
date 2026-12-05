@@ -1,9 +1,26 @@
 # HILShare template for Rust
 
-This repository holds a Tock app in Rust for the [HILShare](https://github.com/hilshare/action)
-boards. Each push to `main` builds the app on a hosted runner and runs it on five physical boards: a
-Nucleo-F411RE, a Raspberry Pi Pico 2, a XIAO ESP32-C3, an nRF52840-DK and a Nucleo-H753ZI. The result
-is a check on your commit. You need no board, no token and no secret.
+[![Tested on HILShare](https://img.shields.io/badge/tested_on-HILShare-2457c5)](https://hilshare.dev)
+[![Board](https://github.com/hilshare/template-rust/actions/workflows/board.yml/badge.svg)](https://github.com/hilshare/template-rust/actions/workflows/board.yml)
+
+Push your Rust code, and it runs on five real dev boards on my desk: a Nucleo-F411RE, a Raspberry
+Pi Pico 2, a XIAO ESP32-C3, an nRF52840-DK and a Nucleo-H753ZI. The result is a check on your
+commit. You need no board, no token and no secret, and it is free.
+
+![The Raspberry Pi 500, the USB hub and the five dev boards on my desk](https://raw.githubusercontent.com/hilshare/.github/main/profile/boards.jpg)
+
+*the gang's all here*
+
+Your code runs as a Tock app. Tock is a small operating system that keeps your code away from the
+hardware, so a bug in your code cannot break a board. `build-tab.sh` makes your app file, a TAB,
+with one build for each board in one file.
+
+The service takes a GitHub account that is 30 days old or more.
+
+All green? 🎉 Show your results in
+[Show and tell](https://github.com/orgs/hilshare/discussions/categories/show-and-tell), and add the
+badge to your README. Did HILShare help a paper, a class or a blog post?
+[Cite it](https://github.com/hilshare/action#cite-hilshare).
 
 ## Use
 
@@ -11,7 +28,8 @@ For a new repository:
 
 1. Select **Use this template** on GitHub. The first push starts a run on each board.
 2. Replace `TEXT`, `crc32` and the check in `board/src/main.rs` with your own checks.
-3. Add your own copyright line for your own code. `LICENSE` stays with this code.
+3. Add your own copyright line for your own code. `LICENSE` stays with this code. In the two badge
+   lines at the top of this file, change `hilshare/template-rust` to your repository.
 
 For a repository that you already have:
 
@@ -28,13 +46,27 @@ For a repository that you already have:
 4. Add your checks to `board/src/main.rs`.
 
 `board/` has its own toolchain, `Cargo.lock` and `.cargo/config.toml`, so the build of your library
-does not change. The name `my-app` can stay. To change it, change `board/Cargo.toml`,
-`board/build-tab.sh` and the `app` path in `board.yml`.
+does not change.
 
-To run on fewer boards, remove the board from `board` in `board.yml`, and remove its build and its
-ELF from `board/build-tab.sh`.
+The name `my-app` can stay. To change it, change `name` in `board/Cargo.toml`, `PACKAGE_NAME`
+in `board/build-tab.sh`, and in `board.yml` the `app` path and the artifact names `my-app-tab`
+(two places) and `my-app-elf`. The name must be about 50 bytes or less, because elf2tab stops
+with a panic on a longer name.
+
+To run on fewer boards, remove the board from `BOARDS` in `board/build-tab.sh`. `board: all` in
+`board.yml` then runs each board that the TAB holds.
+
+## Two surprises
+
+- The Raspberry Pi Pico 2 and the XIAO ESP32-C3 run code from external flash through a cache. The
+  first run of a short function is slow, because the cache is cold. To time it warm, run it one
+  time before you time it.
+- The heap of this template never frees. Each check uses a part of its 8 KB.
 
 ## Build
+
+Install Rust with [rustup](https://rustup.rs). On the first build, `rust-toolchain.toml` installs
+Rust 1.92 and the two targets.
 
 Install elf2tab 0.13.0:
 
@@ -61,8 +93,9 @@ board, with `HILSHARE_BOARD` set to the board name:
 | `nucleo-h753zi` | `thumbv7em-none-eabi` | `0x08100000` | `0x20008000` | `cortex-m7` |
 
 A `cargo build` with no `HILSHARE_BOARD` stops with an error. `build-tab.sh` builds each TBF for
-kernel version 2.3, the version that the Tock release-2.3.0 kernel reports. A TAB with other values
-fails preflight, and the sentence names the correction.
+kernel version 2.3, the version that the Tock release-2.3.0 kernel reports. Before the run,
+HILShare checks the TAB against the board. A TAB with other values ends at exit 2, and the error
+message tells you the fix.
 
 ## What a run can test
 
@@ -75,14 +108,16 @@ run here.
 |---|---|---|---|---|---|
 | Core | Cortex-M4F at 100 MHz | Cortex-M33 at 150 MHz | RV32IMC at 160 MHz | Cortex-M4F at 64 MHz | Cortex-M7 at 400 MHz |
 | Flash | 255 KB | 511 KB | 511 KB | 255 KB | 511 KB |
-| RAM for the stack, the heap and the static data | 60 KB | 484 KB | 248 KB | 60 KB | 60 KB |
+| Most RAM for the stack, the heap and the static data | 64408 bytes | 498552 bytes | 256448 bytes | 129944 bytes | 64184 bytes |
 | Stack | 16 KB | 16 KB | 16 KB | 16 KB | 16 KB |
 | Heap | 8 KB | 8 KB | 8 KB | 8 KB | 8 KB |
 | Time | 10 s, about 10⁹ cycles | 10 s, about 1.5 × 10⁹ cycles | 10 s, about 1.6 × 10⁹ cycles | 10 s, about 6.4 × 10⁸ cycles | 10 s, about 4 × 10⁹ cycles |
-| Console | A check takes about 8 ms, so one run holds about 1200 checks | Not measured | Not measured | Not measured | Not measured |
 
-- The link fails above the RAM limit of a board. Each board must fit, so the Nucleo-F411RE sets the
-  limit of an app that runs on the five boards.
+- `build-tab.sh` links each board below its limit, because elf2tab adds 2048 bytes: 60K, 484K,
+  248K, 124K and 60K. The link fails above that length. Each board must fit, so the Nucleo-F411RE
+  and the Nucleo-H753ZI (60K each) set the limit of an app that runs on the five boards.
+- The console: on the Nucleo-F411RE, a check takes about 8 ms, so one run holds about 1200
+  checks. Use this figure as a guide for the other boards.
 - To change the stack, change `STACK_SIZE` in `board/src/run.rs` and `--stack` in `build-tab.sh`
   together. To change the heap, change `ARENA_SIZE` in `board/src/allocator.rs`. The allocator never
   frees.
@@ -125,7 +160,8 @@ RV32IMC core has no FPU. `usize` has 32 bits, so a value that you copy from a 64
   run.check("vectors", 0, || VECTORS.iter().filter(|v| parse(v.input) != v.output).count());
   ```
 
-- A name and a result cannot hold a space. Each one that does ends the run at exit 7.
+- A space in a name or in a result prints as `_`. The check `"parse valid input"` prints as
+  `parse_valid_input`.
 - If an answer is incorrect, the line also holds `expected=`.
 - To find an expected value, run the check with any value, then read `answer` from the log.
 - `run::BOARD` is the name of the board of the build, for code that differs between the boards.
@@ -178,15 +214,18 @@ inputs.
 | Exit | Meaning | What to do |
 |---|---|---|
 | 1 | The app reported `FAIL` | Read the check lines |
-| 2 | The TAB fails preflight | The sentence names the correction |
-| 5 | The kernel did not load the app, or the app did not start a run | The sentence gives the reason of the kernel. With no reason, look for a fault in code that runs before `main` |
+| 2 | The TAB fails preflight | The error message tells you the fix |
+| 5 | The kernel did not load the app, or the app did not start a run | The error message gives the reason of the kernel. With no reason, look for a fault in code that runs before `main` |
 | 6 | The run did not end | A panic prints its message and its file. After a hang, the last `running` line names the check |
-| 7 | A line that HILShare cannot read | A name or a result holds a space |
+| 7 | A line that HILShare cannot read | Read the last lines of the log. A check line with an `=` in its name is one cause |
 | 8 | Three attempts gave no verdict | The app printed no `HILSHARE_START_EXECUTION` and did not exit. Look for a hang before the first check |
 | 9 | The app faulted | Read `reason`, `addr` and `pc` on the fault line |
 
 Each board gives its own exit code, and the step summary has one section for each board. A panic
 ends the run, so the later checks do not run. The check lines above the panic stay in the log.
+
+On Ubuntu, `sudo apt-get install binutils-arm-none-eabi binutils-riscv64-unknown-elf` installs the
+two `addr2line` tools.
 
 To find the source line of a fault, download the artifact `my-app-elf` from the workflow run. Then
 run the command of the board with the value of `pc`. `-i` also prints each inlined function, so
@@ -216,7 +255,8 @@ An owner has 60 runs in a day, for all its repositories. Each board of a push is
 to `main` and each push to a pull request uses five runs. A new push to a pull request replaces its
 queued job. A cancelled or expired job counts as a run. To keep a commit from a run, add `[skip ci]`
 to its message. Do not use `paths-ignore` with a required check, because GitHub leaves that check
-pending for a skipped workflow.
+pending for a skipped workflow. The step prints the runs that you have left, for example
+`52 of 60 runs left today`.
 
 ## The rules of a run
 
@@ -228,10 +268,10 @@ pending for a skipped workflow.
 - On the Nucleo-F411RE, a probe reset halts the core for about 24 ms. The alarm counts through the
   halt, and `CYCCNT` does not. An app that compares the two must wait 100 ms after the reset.
 - A timed section starts from a cold cache. To time it warm, run it one time before you time it.
-- The kernel runs a timer at the end of each 100 ms timeslice, so a task above 100 ms includes kernel
-  time. The `timeslices` field of the exit line gives the count.
-- A pull request from a fork or from Dependabot gets no OIDC token. Its check is the build, and its
-  board run comes after the merge. Refer to `.github/workflows/board.yml`.
+- The kernel runs a timer at the end of each timeslice: 100 ms, and 40 ms on the Nucleo-H753ZI. A
+  task above the timeslice includes kernel time. The `timeslices` field of the exit line gives the count.
+- A pull request from a fork or from Dependabot gets no sign-in token from GitHub. The action prints
+  a notice, the check stays green, and the boards run after the merge.
 
 The app prints the lines of the [HILShare contract](https://github.com/hilshare/action/blob/main/SPECS.md).
 The app decides `PASS` or `FAIL`. HILShare copies that verdict to the exit code. The
@@ -259,10 +299,14 @@ HILSHARE_RESULT=PASS
 ## Budgets
 
 A budget is optional. Each budget here is `ceil(1.1 × us)` of a figure on its board, except the
-budget of the Nucleo-H753ZI. On HILShare kernel `0.4.1`, each figure is below its budget. The
-Nucleo-H753ZI budget is 30 µs, because its kernel keeps the D-cache off. There, the time of `crc32`
-changes with the addresses of the code and the data, and a library that you add moves these
-addresses.
+budget of the Nucleo-H753ZI. With more than one board, the step summary gives this figure for
+each check. On HILShare kernel `0.4.1`, each figure is below its budget.
+
+The nRF52840-DK and the Nucleo-H753ZI are slow for now. Their kernels keep the flash cache
+(nRF52840-DK) and the data cache (Nucleo-H753ZI) off, so on the Nucleo-H753ZI the time of a check
+also moves with the addresses of the code and the data. A library that you add moves them. The
+fix of both is on my list. Until then, the Nucleo-H753ZI budget of `crc32` is 30 µs.
+
 Measure each budget again after a change to the toolchain, the kernel version, `Cargo.lock`, the
 release profile or `.cargo/config.toml`. A kernel change can turn a budget red with
 no commit of yours, and the release notes of the

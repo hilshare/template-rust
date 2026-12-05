@@ -1,51 +1,49 @@
 #!/bin/sh
-# Builds this app one time for each board, and packages the five TBFs as target/tab/my-app.tab:
-# cortex-m4 for the Nucleo-F411RE, cortex-m4.0x10040080.0x20008000 for the Raspberry Pi Pico 2,
-# rv32imc.0x42100080.0x3FCA0000 for the XIAO ESP32-C3, cortex-m4.0x00040080.0x20010000 for the
-# nRF52840-DK and cortex-m7 for the Nucleo-H753ZI. The ELF of each board is
-# target/tab/my-app-<board>.elf. elf2tab 0.13.0 is necessary.
+# Builds this app one time for each board of BOARDS, and packages the TBFs as
+# target/tab/$PACKAGE_NAME.tab. The ELF of each board is target/tab/$PACKAGE_NAME-<board>.elf.
+# elf2tab 0.13.0 is necessary. To remove a board, remove it from BOARDS.
 # `--kernel-minor 3`: the Tock release-2.3.0 kernel reports version 2.3, and its loader skips
 # an app that requires a later version.
 set -eu
 cd "$(dirname "$0")"
+# Must equal `name` in Cargo.toml.
+PACKAGE_NAME=my-app
+BOARDS="nucleo-f411re raspberry-pi-pico-2 xiao-esp32c3 nrf52840-dk nucleo-h753zi"
 mkdir -p target/tab
-# The addresses of [env] in .cargo/config.toml.
-HILSHARE_BOARD=nucleo-f411re cargo build --release
-cp target/thumbv7em-none-eabi/release/my-app target/tab/my-app-nucleo-f411re.elf
-# The fixed addresses of the Pico 2 kernel: app flash from 0x10040000 (with the TBF header) and
-# app RAM from 0x20008000. The environment overrides [env].
-HILSHARE_BOARD=raspberry-pi-pico-2 \
-    LIBTOCK_LINKER_FLASH=0x10040000 LIBTOCK_LINKER_FLASH_LENGTH=511K \
-    LIBTOCK_LINKER_RAM=0x20008000 LIBTOCK_LINKER_RAM_LENGTH=484K \
-    cargo build --release
-cp target/thumbv7em-none-eabi/release/my-app target/tab/my-app-raspberry-pi-pico-2.elf
-# The fixed addresses of the XIAO kernel: app flash from 0x42100000 (with the TBF header) and app
-# RAM from 0x3FCA0000.
-HILSHARE_BOARD=xiao-esp32c3 \
-    LIBTOCK_LINKER_FLASH=0x42100000 LIBTOCK_LINKER_FLASH_LENGTH=511K \
-    LIBTOCK_LINKER_RAM=0x3FCA0000 LIBTOCK_LINKER_RAM_LENGTH=248K \
-    cargo build --release --target riscv32imc-unknown-none-elf
-cp target/riscv32imc-unknown-none-elf/release/my-app target/tab/my-app-xiao-esp32c3.elf
-# The fixed addresses of the nRF52840-DK kernel: app flash from 0x00040000 (with the TBF header)
-# and app RAM from 0x20010000.
-HILSHARE_BOARD=nrf52840-dk \
-    LIBTOCK_LINKER_FLASH=0x00040000 LIBTOCK_LINKER_FLASH_LENGTH=255K \
-    LIBTOCK_LINKER_RAM=0x20010000 LIBTOCK_LINKER_RAM_LENGTH=60K \
-    cargo build --release
-cp target/thumbv7em-none-eabi/release/my-app target/tab/my-app-nrf52840-dk.elf
-# The fixed addresses of the Nucleo-H753ZI kernel: app flash from 0x08100000 (with the TBF
-# header) and app RAM from 0x20008000.
-HILSHARE_BOARD=nucleo-h753zi \
-    LIBTOCK_LINKER_FLASH=0x08100000 LIBTOCK_LINKER_FLASH_LENGTH=511K \
-    LIBTOCK_LINKER_RAM=0x20008000 LIBTOCK_LINKER_RAM_LENGTH=60K \
-    cargo build --release
-cp target/thumbv7em-none-eabi/release/my-app target/tab/my-app-nucleo-h753zi.elf
+set --
+for board in $BOARDS; do
+    # The fixed addresses of the kernel of each board: app flash, with the TBF header, and app
+    # RAM. Each RAM length is below the limit of the board, because elf2tab adds 2048 bytes.
+    target=thumbv7em-none-eabi
+    case "$board" in
+    nucleo-f411re)
+        flash=0x08040000 flash_length=255K ram=0x20008000 ram_length=60K
+        tbf=cortex-m4 ;;
+    raspberry-pi-pico-2)
+        flash=0x10040000 flash_length=511K ram=0x20008000 ram_length=484K
+        tbf=cortex-m4.0x10040080.0x20008000 ;;
+    xiao-esp32c3)
+        flash=0x42100000 flash_length=511K ram=0x3FCA0000 ram_length=248K
+        tbf=rv32imc.0x42100080.0x3FCA0000 target=riscv32imc-unknown-none-elf ;;
+    nrf52840-dk)
+        flash=0x00040000 flash_length=255K ram=0x20010000 ram_length=124K
+        tbf=cortex-m4.0x00040080.0x20010000 ;;
+    nucleo-h753zi)
+        flash=0x08100000 flash_length=511K ram=0x20008000 ram_length=60K
+        tbf=cortex-m7 ;;
+    *)
+        echo "build-tab.sh: no addresses for board $board" >&2
+        exit 1 ;;
+    esac
+    HILSHARE_BOARD=$board \
+        LIBTOCK_LINKER_FLASH=$flash LIBTOCK_LINKER_FLASH_LENGTH=$flash_length \
+        LIBTOCK_LINKER_RAM=$ram LIBTOCK_LINKER_RAM_LENGTH=$ram_length \
+        cargo build --release --target "$target"
+    cp "target/$target/release/$PACKAGE_NAME" "target/tab/$PACKAGE_NAME-$board.elf"
+    set -- "$@" "target/tab/$PACKAGE_NAME-$board.elf,$tbf"
+done
 elf2tab --kernel-major 2 --kernel-minor 3 \
-    --package-name my-app \
+    --package-name "$PACKAGE_NAME" \
     --stack 16384 --minimum-footer-size 256 \
-    --output-file target/tab/my-app.tab \
-    "target/tab/my-app-nucleo-f411re.elf,cortex-m4" \
-    "target/tab/my-app-raspberry-pi-pico-2.elf,cortex-m4.0x10040080.0x20008000" \
-    "target/tab/my-app-xiao-esp32c3.elf,rv32imc.0x42100080.0x3FCA0000" \
-    "target/tab/my-app-nrf52840-dk.elf,cortex-m4.0x00040080.0x20010000" \
-    "target/tab/my-app-nucleo-h753zi.elf,cortex-m7"
+    --output-file "target/tab/$PACKAGE_NAME.tab" \
+    "$@"

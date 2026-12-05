@@ -66,6 +66,28 @@ impl Display for Hexadecimal {
     }
 }
 
+/// The `Display` form of a value with each white-space character as `_`, so a check line keeps
+/// one field for each key.
+struct Spaceless<'a, Value: Display + ?Sized>(&'a Value);
+
+impl<Value: Display + ?Sized> Display for Spaceless<'_, Value> {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> core::fmt::Result {
+        struct Underscores<'a, 'b>(&'a mut Formatter<'b>);
+        impl Write for Underscores<'_, '_> {
+            fn write_str(&mut self, text: &str) -> core::fmt::Result {
+                for (index, part) in text.split(char::is_whitespace).enumerate() {
+                    if index > 0 {
+                        self.0.write_char('_')?;
+                    }
+                    self.0.write_str(part)?;
+                }
+                Ok(())
+            }
+        }
+        write!(Underscores(formatter), "{}", self.0)
+    }
+}
+
 /// The cycles and the peak stack of one task.
 struct Measurement {
     cycles: u32,
@@ -191,8 +213,8 @@ impl<Output: Write> Run<Output> {
         }
     }
 
-    /// Passes if the result of `task` equals `expected`. `name` and the `Display` form of the
-    /// result must hold no space.
+    /// Passes if the result of `task` equals `expected`. A white-space character in `name` or in
+    /// the result prints as `_`.
     pub fn check<Answer: PartialEq + Display>(
         &mut self,
         name: &str,
@@ -218,7 +240,7 @@ impl<Output: Write> Run<Output> {
     }
 
     /// Passes if the result of `task` equals `expected` and the time is not above the limit of
-    /// `budget` for this board.
+    /// `budget` for this board. A white-space character in `name` or in the result prints as `_`.
     pub fn check_within_budget<Answer: PartialEq + Display>(
         &mut self,
         name: &str,
@@ -238,7 +260,7 @@ impl<Output: Write> Run<Output> {
         name: &str,
         task: impl FnOnce() -> Answer,
     ) -> (Answer, Measurement) {
-        let _ = writeln!(self.console, "running {name}");
+        let _ = writeln!(self.console, "running {}", Spaceless(name));
         self.timer.measure(task)
     }
 
@@ -261,10 +283,12 @@ impl<Output: Write> Run<Output> {
         let status = if passed { "PASS" } else { "FAIL" };
         let _ = write!(
             self.console,
-            "HILSHARE_CHECK name={name} status={status} answer={answer}"
+            "HILSHARE_CHECK name={} status={status} answer={}",
+            Spaceless(name),
+            Spaceless(answer)
         );
         if !answer_is_correct {
-            let _ = write!(self.console, " expected={expected}");
+            let _ = write!(self.console, " expected={}", Spaceless(expected));
         }
         let _ = write!(
             self.console,
