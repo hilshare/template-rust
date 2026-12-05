@@ -1,9 +1,9 @@
-# Cargo reads this file from the current directory upwards, not from `--manifest-path`.
-# Thus, start each build from this directory.
+# Cargo looks for this file from the current directory upwards, not from `--manifest-path`, so
+# always start a build from this directory.
 
-# The four Arm boards build hard-float: the HILShare kernels give the FPU to the one process.
-# rustc then warns that the libtock-rs syscalls clobber D16–D31. FPv4-SP-D16 has no D16–D31,
-# so the clobber does nothing.
+# The four Arm boards build hard-float, because the HILShare kernels hand the FPU to your app.
+# rustc then warns that the libtock-rs syscalls clobber D16–D31. FPv4-SP-D16 doesn't have those
+# registers, so you can ignore it.
 
 [build]
 target = "thumbv7em-none-eabihf"
@@ -26,8 +26,8 @@ incompatible-rust-versions = "fallback"
 #
 # The MPU block of a process is a power of two, and it starts at a multiple of half its size,
 # so a block at 0x20008000 is 64 KB at most. The kernel takes 1128 bytes of the block, and
-# elf2tab adds 2048 bytes to the RAM of the ELF. Thus, a length of 60K gives a link error
-# below the 64408 bytes that preflight accepts.
+# elf2tab adds 2048 bytes to the RAM of the ELF. So with a length of 60K, you get a link error
+# before you reach the 64408 bytes that preflight accepts.
 #
 # HILSHARE_BOARD gives the board of a build. The default lets cargo check, clippy and
 # rust-analyzer work in this folder.
