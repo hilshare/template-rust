@@ -16,7 +16,8 @@ stack_size! {STACK_SIZE}
 /// refuses another name.
 pub const BOARD: &str = env!("HILSHARE_BOARD");
 
-/// A time limit in microseconds for each board.
+/// A time limit in microseconds for each board. `..Budget::UNLIMITED` gives no limit to the
+/// boards that a literal leaves out.
 #[derive(Clone, Copy)]
 pub struct Budget {
     pub nucleo_f411re: u32,
@@ -27,6 +28,15 @@ pub struct Budget {
 }
 
 impl Budget {
+    /// No limit on any board.
+    pub const UNLIMITED: Self = Self {
+        nucleo_f411re: u32::MAX,
+        raspberry_pi_pico_2: u32::MAX,
+        xiao_esp32c3: u32::MAX,
+        nrf52840_dk: u32::MAX,
+        nucleo_h753zi: u32::MAX,
+    };
+
     /// The limit of `BOARD`.
     #[must_use]
     pub fn microseconds(self) -> u32 {
@@ -66,25 +76,93 @@ impl Display for Hexadecimal {
     }
 }
 
-/// The `Display` form of a value with each white-space character as `_`, so a check line keeps
-/// one field for each key.
+/// Bytes as hexadecimal digits, two for each byte: a digest or a cipher block.
+#[derive(PartialEq)]
+pub struct HexadecimalBytes<const LENGTH: usize>(pub [u8; LENGTH]);
+
+impl<const LENGTH: usize> Display for HexadecimalBytes<LENGTH> {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> core::fmt::Result {
+        self.0
+            .iter()
+            .try_for_each(|byte| write!(formatter, "{byte:02x}"))
+    }
+}
+
+/// The `Display` form of a value with each white-space character and each `=` as `_`, and an
+/// empty form as `_`, so a check line keeps one field for each key.
 struct Spaceless<'a, Value: Display + ?Sized>(&'a Value);
 
 impl<Value: Display + ?Sized> Display for Spaceless<'_, Value> {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> core::fmt::Result {
-        struct Underscores<'a, 'b>(&'a mut Formatter<'b>);
+        struct Underscores<'a, 'b> {
+            formatter: &'a mut Formatter<'b>,
+            wrote: bool,
+        }
         impl Write for Underscores<'_, '_> {
             fn write_str(&mut self, text: &str) -> core::fmt::Result {
-                for (index, part) in text.split(char::is_whitespace).enumerate() {
-                    if index > 0 {
-                        self.0.write_char('_')?;
-                    }
-                    self.0.write_str(part)?;
+                for character in text.chars() {
+                    let separator = character.is_whitespace() || character == '=';
+                    self.formatter
+                        .write_char(if separator { '_' } else { character })?;
+                    self.wrote = true;
                 }
                 Ok(())
             }
         }
-        write!(Underscores(formatter), "{}", self.0)
+        let mut underscores = Underscores {
+            formatter,
+            wrote: false,
+        };
+        write!(underscores, "{}", self.0)?;
+        if !underscores.wrote {
+            underscores.formatter.write_char('_')?;
+        }
+        Ok(())
+    }
+}
+
+/// The block of `Buffered`.
+const BLOCK_SIZE: usize = 256;
+
+/// A writer that collects text and sends it to `output` in blocks of `BLOCK_SIZE` bytes, so a
+/// check line takes a few console writes, not one for each field.
+struct Buffered<'a, Output: Write + 'a> {
+    output: &'a mut Output,
+    bytes: [u8; BLOCK_SIZE],
+    length: usize,
+}
+
+impl<'a, Output: Write + 'a> Buffered<'a, Output> {
+    fn new(output: &'a mut Output) -> Self {
+        Self {
+            output,
+            bytes: [0; BLOCK_SIZE],
+            length: 0,
+        }
+    }
+
+    fn flush(&mut self) -> core::fmt::Result {
+        // Each block holds whole characters, so it is valid UTF-8.
+        let text =
+            core::str::from_utf8(&self.bytes[..self.length]).map_err(|_| core::fmt::Error)?;
+        self.output.write_str(text)?;
+        self.length = 0;
+        Ok(())
+    }
+}
+
+impl<Output: Write> Write for Buffered<'_, Output> {
+    fn write_str(&mut self, text: &str) -> core::fmt::Result {
+        for character in text.chars() {
+            let mut encoded = [0; 4];
+            let encoded = character.encode_utf8(&mut encoded).as_bytes();
+            if self.length + encoded.len() > BLOCK_SIZE {
+                self.flush()?;
+            }
+            self.bytes[self.length..self.length + encoded.len()].copy_from_slice(encoded);
+            self.length += encoded.len();
+        }
+        Ok(())
     }
 }
 
@@ -213,8 +291,8 @@ impl<Output: Write> Run<Output> {
         }
     }
 
-    /// Passes if the result of `task` equals `expected`. A white-space character in `name` or in
-    /// the result prints as `_`.
+    /// Passes if the result of `task` equals `expected`. A white-space character or `=` in `name`
+    /// or in the result prints as `_`.
     pub fn check<Answer: PartialEq + Display>(
         &mut self,
         name: &str,
@@ -226,7 +304,8 @@ impl<Output: Write> Run<Output> {
         self.report(name, equal, &answer, &expected, &measurement, None);
     }
 
-    /// Passes if `|result − expected| ≤ tolerance`. A result that is not a number fails.
+    /// Passes if `|result − expected| ≤ tolerance`. A result that is not a number fails. For an
+    /// `f32`, return `f64::from(result)`.
     pub fn check_close(
         &mut self,
         name: &str,
@@ -240,7 +319,8 @@ impl<Output: Write> Run<Output> {
     }
 
     /// Passes if the result of `task` equals `expected` and the time is not above the limit of
-    /// `budget` for this board. A white-space character in `name` or in the result prints as `_`.
+    /// `budget` for this board. A white-space character or `=` in `name` or in the result prints
+    /// as `_`.
     pub fn check_within_budget<Answer: PartialEq + Display>(
         &mut self,
         name: &str,
@@ -250,7 +330,7 @@ impl<Output: Write> Run<Output> {
     ) {
         let (answer, measurement) = self.measure(name, task);
         let equal = answer == expected;
-        let limit = Some(budget.microseconds());
+        let limit = Some(budget.microseconds()).filter(|&limit| limit != u32::MAX);
         self.report(name, equal, &answer, &expected, &measurement, limit);
     }
 
@@ -281,17 +361,18 @@ impl<Output: Write> Run<Output> {
         let passed = answer_is_correct
             && budget_microseconds.is_none_or(|budget| time <= u64::from(budget) * 100);
         let status = if passed { "PASS" } else { "FAIL" };
+        let mut line = Buffered::new(&mut self.console);
         let _ = write!(
-            self.console,
+            line,
             "HILSHARE_CHECK name={} status={status} answer={}",
             Spaceless(name),
             Spaceless(answer)
         );
         if !answer_is_correct {
-            let _ = write!(self.console, " expected={}", Spaceless(expected));
+            let _ = write!(line, " expected={}", Spaceless(expected));
         }
         let _ = write!(
-            self.console,
+            line,
             " cycles={} us={}.{:02} overhead_us={}.{:02}",
             measurement.cycles,
             time / 100,
@@ -300,9 +381,10 @@ impl<Output: Write> Run<Output> {
             overhead % 100
         );
         if let Some(budget) = budget_microseconds {
-            let _ = write!(self.console, " budget_us={budget}");
+            let _ = write!(line, " budget_us={budget}");
         }
-        let _ = writeln!(self.console, " stack_bytes={}", measurement.stack_bytes);
+        let _ = writeln!(line, " stack_bytes={}", measurement.stack_bytes);
+        let _ = line.flush();
         self.total += 1;
         self.passed += usize::from(passed);
     }

@@ -6,8 +6,8 @@
 # an app that requires a later version.
 set -eu
 cd "$(dirname "$0")"
-# Must equal `name` in Cargo.toml.
-PACKAGE_NAME=my-app
+# `name` in Cargo.toml.
+PACKAGE_NAME=$(sed -n 's/^name = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
 BOARDS="nucleo-f411re raspberry-pi-pico-2 xiao-esp32c3 nrf52840-dk nucleo-h753zi"
 mkdir -p target/tab
 set --

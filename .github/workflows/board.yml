@@ -15,6 +15,10 @@ on:
 permissions:
   contents: read
 
+# `name` in board/Cargo.toml.
+env:
+  APP: my-app
+
 # A new push to a pull request replaces its queued job. A cancelled or expired job counts as a run.
 concurrency:
   group: board-${{ github.ref }}
@@ -62,7 +66,7 @@ jobs:
       - name: Upload the TAB
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: my-app-tab
+          name: ${{ env.APP }}-tab
           path: board/target/tab/*.tab
           if-no-files-found: error
           retention-days: 7
@@ -70,7 +74,7 @@ jobs:
       - name: Upload the ELFs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: my-app-elf
+          name: ${{ env.APP }}-elf
           path: board/target/tab/*.elf
           retention-days: 7
 
@@ -88,10 +92,62 @@ jobs:
       - name: Download the TAB
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: my-app-tab
+          name: ${{ env.APP }}-tab
           path: tab
       - name: Run on the board
         uses: hilshare/action@v1
         with:
-          app: tab/my-app.tab
+          app: tab/${{ env.APP }}.tab
           board: all
+
+  # After a crash, the function and the source line of each `pc`, in the run summary. This job
+  # has no sign-in token, so it can run tools.
+  crash:
+    name: where it crashed
+    needs: board
+    if: ${{ failure() && needs.board.result == 'failure' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      # A run that the service did not do has no logs.
+      - name: Download the logs
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: hilshare-*
+          path: logs
+      - name: Download the ELFs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ env.APP }}-elf
+          path: elf
+      # A log holds `# board = <board>` and, after a crash, the line
+      # `HILSHARE_KERNEL_APP_FAULT ... pc=<address>`. The app links at fixed addresses, so `pc`
+      # is an address of the ELF.
+      - name: Find the source line of each crash
+        run: |
+          installed=no
+          for log in $(find logs -name hilshare.log 2>/dev/null | sort); do
+            fault=$(grep -a 'HILSHARE_KERNEL_APP_FAULT' "$log" | tail -n 1 | sed 's/.*HILSHARE_KERNEL_APP_FAULT //' | tr -d '\r' || true)
+            [ -n "$fault" ] || continue
+            board=$(grep -a '^# board = ' "$log" | head -n 1 | cut -d ' ' -f 4 | tr -d '\r' || true)
+            pc=$(echo "$fault" | grep -o 'pc=0x[0-9a-fA-F]\{1,\}' | cut -d = -f 2 || true)
+            echo "### $board crashed" >> "$GITHUB_STEP_SUMMARY"
+            echo "\`$fault\`" >> "$GITHUB_STEP_SUMMARY"
+            if [ -z "$pc" ]; then
+              echo "No \`pc\`: the stack holds no exception frame, which is often a stack overflow." >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            if [ "$installed" = no ]; then
+              sudo apt-get update --quiet && sudo apt-get install --yes --quiet --no-install-recommends binutils-arm-none-eabi binutils-riscv64-unknown-elf
+              installed=yes
+            fi
+            tool=arm-none-eabi-addr2line
+            if [ "$board" = xiao-esp32c3 ]; then tool=riscv64-unknown-elf-addr2line; fi
+            { echo '```'; "$tool" -f -i -C -e "elf/$APP-$board.elf" "$pc"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done

@@ -24,7 +24,11 @@ incompatible-rust-versions = "fallback"
 # so a block at 0x20008000 is 64 KB at most. The kernel takes 1128 bytes of the block, and
 # elf2tab adds 2048 bytes to the RAM of the ELF. Thus, a length of 60K gives a link error
 # below the 64408 bytes that preflight accepts.
+#
+# HILSHARE_BOARD gives the board of a build. The default lets cargo check, clippy and
+# rust-analyzer work in this folder.
 [env]
+HILSHARE_BOARD = "nucleo-f411re"
 LIBTOCK_LINKER_FLASH = "0x08040000"
 LIBTOCK_LINKER_FLASH_LENGTH = "255K"
 LIBTOCK_LINKER_RAM = "0x20008000"

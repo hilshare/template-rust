@@ -3,7 +3,10 @@
 
 use core::alloc::{GlobalAlloc, Layout};
 use core::cell::UnsafeCell;
+use core::fmt::Write;
 use core::sync::atomic::{AtomicUsize, Ordering};
+
+use libtock::console::Console;
 
 /// The arena, the stack and the static data must fit in `LIBTOCK_LINKER_RAM_LENGTH`.
 const ARENA_SIZE: usize = 8 * 1024;
@@ -27,6 +30,12 @@ unsafe impl GlobalAlloc for BumpAllocator {
         let start = (free_start + layout.align() - 1) & !(layout.align() - 1);
         let end = start + layout.size();
         if end > arena_start + ARENA_SIZE {
+            let _ = writeln!(
+                Console::writer(),
+                "the heap is full: {} bytes asked, {} of {ARENA_SIZE} bytes used. Raise ARENA_SIZE in board/src/allocator.rs",
+                layout.size(),
+                free_start - arena_start
+            );
             return core::ptr::null_mut();
         }
         USED_BYTES.store(end - arena_start, Ordering::Relaxed);
