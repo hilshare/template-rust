@@ -1,10 +1,14 @@
 # Cargo reads this file from the current directory upwards, not from `--manifest-path`.
 # Thus, start each build from this directory.
 
-[build]
-target = "thumbv7em-none-eabi"
+# The four Arm boards build hard-float: the HILShare kernels give the FPU to the one process.
+# rustc then warns that the libtock-rs syscalls clobber D16–D31. FPv4-SP-D16 has no D16–D31,
+# so the clobber does nothing.
 
-[target.thumbv7em-none-eabi]
+[build]
+target = "thumbv7em-none-eabihf"
+
+[target.thumbv7em-none-eabihf]
 rustflags = ["-C", "relocation-model=static", "-C", "link-arg=-icf=all"]
 
 # The XIAO ESP32-C3 build. build-tab.sh gives its fixed addresses in the environment, which

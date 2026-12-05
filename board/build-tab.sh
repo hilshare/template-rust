@@ -14,7 +14,7 @@ set --
 for board in $BOARDS; do
     # The fixed addresses of the kernel of each board: app flash, with the TBF header, and app
     # RAM. Each RAM length is below the limit of the board, because elf2tab adds 2048 bytes.
-    target=thumbv7em-none-eabi
+    target=thumbv7em-none-eabihf
     case "$board" in
     nucleo-f411re)
         flash=0x08040000 flash_length=255K ram=0x20008000 ram_length=60K

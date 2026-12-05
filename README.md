@@ -113,7 +113,7 @@ run.check("sha256_abc").expect(HexadecimalBytes([0xba, 0x78, 0x16, 0xbf]), || {
 ```
 
 [hilshare/examples](https://github.com/hilshare/examples) has three apps made from this template:
-RustCrypto `sha2` and `aes`, an FFT with `microfft`, and three classic puzzles.
+sensor fusion with `ahrs`, a Kalman filter with `adskalman`, and plain algorithms with no library.
 
 ## What a run can test
 
@@ -137,10 +137,10 @@ register (that faults), so drivers, an RTOS or a HAL won't run here.
   `stack_size!` in `board/src/main.rs` and `--stack` in `board/build-tab.sh` together. To change
   the heap, change `ARENA_SIZE` in `board/src/allocator.rs`.
 - Your test data goes in flash, for example with `include_bytes!`. A run has no input.
-- The template builds with software floating point, so one build runs on every board. On the
-  Nucleo-F411RE, the Pico 2 and the nRF52840-DK, you can build for `thumbv7em-none-eabihf` to use
-  the single-precision FPU (libtock-rs then warns that its system calls clobber D16–D31, which these
-  FPUs don't have). The XIAO has no FPU.
+- On the four Arm boards, the template builds for `thumbv7em-none-eabihf`, so `f32` math runs on
+  the single-precision FPU. `f64` math still runs in software, and so does all float math on the
+  XIAO, which has no FPU. The build warns that libtock-rs clobbers D16–D31. These FPUs don't have
+  those registers, so you can ignore it.
 - `usize` is 32 bits on these cores.
 
 One thing that surprises people: the Pico 2 and the XIAO run code from external flash through a
