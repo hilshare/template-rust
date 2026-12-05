@@ -130,7 +130,7 @@ register (that faults), so drivers, an RTOS or a HAL won't run here.
 | Core | Cortex-M4F at 100 MHz | Cortex-M33 at 150 MHz | RV32IMC at 160 MHz | Cortex-M4F at 64 MHz | Cortex-M7 at 400 MHz |
 | Flash | 255 KB | 511 KB | 511 KB | 255 KB | 511 KB |
 | RAM for the stack, the heap and the static data | 60 KB | 484 KB | 248 KB | 124 KB | 60 KB |
-| Time | 10 s | 10 s | 10 s | 10 s | 10 s |
+| Time | 15 s | 15 s | 15 s | 15 s | 15 s |
 
 - An app that runs on all five boards must fit the smallest: 60 KB of RAM.
 - The stack is 16 KB and the heap 8 KB. The heap never frees. To change the stack, change
@@ -220,7 +220,7 @@ many runs you have left.
 
 ## The fine print
 
-- A run has 10 s from boot to exit, and a sleep counts.
+- A run has 15 s from boot to exit, and a sleep counts.
 - Don't time a section that sleeps with `cycles`: the CPU sleeps in `WFI`, and on the Nucleo-F411RE
   the cycle counter can stop there. Use the alarm ticks instead (driver `0x0`; command 1 gives the
   tick rate).
