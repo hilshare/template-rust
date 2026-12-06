@@ -228,6 +228,9 @@ many runs you have left.
   longer task includes some kernel time. The `timeslices` figure of the run gives the count.
 - A pull request from a fork or from Dependabot gets no sign-in token from GitHub, so the boards
   don't run for it, and its check stays green. The boards run after the merge.
+- The HILShare step sits in a job of its own with just `contents: read` and `id-token: write`, so
+  the sign-in token never meets your other secrets. Keep it that way if you add steps. If you'd
+  rather pick when you get action updates, pin `hilshare/action` to a full commit SHA.
 - The app prints the lines of the [HILShare contract](https://github.com/hilshare/action/blob/main/SPECS.md),
   and it decides `PASS` or `FAIL`. The [action](https://github.com/hilshare/action) has the exit
   codes and the limits, and each run accepts the

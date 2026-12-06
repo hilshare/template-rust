@@ -126,19 +126,22 @@ jobs:
         with:
           name: ${{ env.APP }}-elf
           path: elf
-      # A log holds `# board = <board>` and, after a crash, the line
-      # `HILSHARE_KERNEL_APP_FAULT ... pc=<address>`. The app links at fixed addresses, so `pc`
-      # is an address of the ELF.
+      # A log holds `# board = <board>` and, after a crash, the kernel line
+      # `0x1E HILSHARE_KERNEL_APP_FAULT ... pc=<address>`. The app links at fixed addresses, so `pc`
+      # is an address of the ELF. An app cannot print 0x1E, so only the kernel line matches.
       - name: Find the source line of each crash
         run: |
           installed=no
-          for log in $(find logs -name hilshare.log 2>/dev/null | sort); do
-            fault=$(grep -a 'HILSHARE_KERNEL_APP_FAULT' "$log" | tail -n 1 | sed 's/.*HILSHARE_KERNEL_APP_FAULT //' | tr -d '\r' || true)
+          while IFS= read -r -d '' log; do
+            # Only the characters of the kernel line stay, so the summary gets no Markdown from the log.
+            fault=$(grep -a $'\x1eHILSHARE_KERNEL_APP_FAULT ' "$log" | tail -n 1 | sed $'s/.*\x1eHILSHARE_KERNEL_APP_FAULT //' | tr -cd 'A-Za-z0-9_=. -' || true)
             [ -n "$fault" ] || continue
             board=$(grep -a '^# board = ' "$log" | head -n 1 | cut -d ' ' -f 4 | tr -d '\r' || true)
-            pc=$(echo "$fault" | grep -o 'pc=0x[0-9a-fA-F]\{1,\}' | cut -d = -f 2 || true)
+            [[ "$board" =~ ^[a-z0-9-]{1,32}$ ]] || continue
+            pc=$(echo "$fault" | grep -oE 'pc=0x[0-9a-fA-F]+' | head -n 1 | cut -d = -f 2 || true)
+            [[ "$pc" =~ ^0x[0-9a-fA-F]{1,8}$ ]] || pc=
             echo "### $board crashed" >> "$GITHUB_STEP_SUMMARY"
-            echo "\`$fault\`" >> "$GITHUB_STEP_SUMMARY"
+            { echo '```'; echo "$fault"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             if [ -z "$pc" ]; then
               echo "No \`pc\`: the stack holds no exception frame, which is often a stack overflow." >> "$GITHUB_STEP_SUMMARY"
               continue
@@ -150,4 +153,4 @@ jobs:
             tool=arm-none-eabi-addr2line
             if [ "$board" = xiao-esp32c3 ]; then tool=riscv64-unknown-elf-addr2line; fi
             { echo '```'; "$tool" -f -i -C -e "elf/$APP-$board.elf" "$pc"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          done
+          done < <(find logs -name hilshare.log -print0 2>/dev/null | sort -z)
