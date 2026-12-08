@@ -18,7 +18,7 @@ for board in $BOARDS; do
     case "$board" in
     nucleo-f411re)
         flash=0x08040000 flash_length=255K ram=0x20008000 ram_length=60K
-        tbf=cortex-m4 ;;
+        tbf=cortex-m4.0x08040080.0x20008000 ;;
     raspberry-pi-pico-2)
         flash=0x10040000 flash_length=511K ram=0x20008000 ram_length=484K
         tbf=cortex-m4.0x10040080.0x20008000 ;;

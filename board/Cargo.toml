@@ -11,7 +11,7 @@ license = "Apache-2.0"
 publish = false
 
 [dependencies]
-hilshare-run = { git = "https://github.com/hilshare/run", tag = "v0.1.0" }
+hilshare-run = { git = "https://github.com/hilshare/run", tag = "v0.1.1" }
 libtock = { git = "https://github.com/tock/libtock-rs", rev = "b7f17591e43607474958ed7d117ba831e54e1017" }
 
 [build-dependencies]

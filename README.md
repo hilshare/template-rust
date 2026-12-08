@@ -8,7 +8,8 @@ Pi Pico 2, a XIAO ESP32-C3, an nRF52840-DK and a Nucleo-H753ZI. The result shows
 your commit, in about 2 minutes when the queue is empty. It's free.
 
 You don't need to install anything: GitHub Actions builds your code, and my Pi runs it. No board,
-no toolchain, no token and no secret. Your GitHub account must be at least 30 days old.
+no toolchain, no token and no secret. Your GitHub account must be at least 30 days old. For a
+repository owned by an organization, it's the organization's age that counts right now.
 
 ## Start
 
@@ -58,6 +59,9 @@ to return the expected value. The time you see is the mean of the 5.
 | `.warm_up(0)` | No warm-up, so you see the cold time |
 | `.budget(budget)` | Fails the check when it gets slow (see [Budgets](#budgets)) |
 | `.setup(\|\| input)` | Makes a fresh input before each run, off the clock. Use it when your task changes its input in place |
+
+`.setup()` goes last, right before `.expect`: `.samples(10).setup(|| input).expect(...)` works, but
+`.setup(|| input).samples(10)` won't compile.
 
 For a float, `.expect_close(expected, tolerance, task)` passes within `tolerance`, for `f32` or
 `f64`.
@@ -187,7 +191,8 @@ each one.
 
 ## Build on your own machine
 
-You don't need this to use HILShare, but it's handy for fast build checks.
+You don't need this to use HILShare, but it's handy for fast build checks. `Cargo.toml` lives in
+`board/`, not at the root, so run cargo from `board/` and open `board/` in your editor.
 
 1. Install Rust with [rustup](https://rustup.rs). `board/rust-toolchain.toml` picks Rust 1.92 and
    the two targets on the first build.
