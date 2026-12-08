@@ -255,10 +255,9 @@ HILSHARE_RESULT=PASS
 
 ## Show your results
 
-All green? I'd love to see it in
-[Show and tell](https://github.com/orgs/hilshare/discussions/categories/show-and-tell), and you can
-add the badge to your README. Did HILShare help a paper, a class or a blog post?
-[Cite it](https://github.com/hilshare/action#cite-hilshare).
+All green? Send it to [Show and tell](https://github.com/hilshare/show-and-tell), where I pick five
+favorites each month, and you can add the badge to your README. Did HILShare help a paper, a class
+or a blog post? [Cite it](https://github.com/hilshare/action#cite-hilshare).
 
 ## Licence
 
