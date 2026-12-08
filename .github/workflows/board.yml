@@ -8,16 +8,14 @@ name: Board
 on:
   push:
     branches: [main]
+    # A push that changes only docs runs no board.
+    paths-ignore: ['**/*.md', 'LICENSE']
   pull_request:
   merge_group:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-# `name` in board/Cargo.toml.
-env:
-  APP: my-app
 
 # A new push to a pull request replaces its queued job. A cancelled or expired job counts as a run.
 concurrency:
@@ -36,6 +34,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+    outputs:
+      app: ${{ steps.app.outputs.app }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,10 +63,18 @@ jobs:
         run: cargo install elf2tab --version 0.13.0 --locked
       - name: Build the TAB
         run: ./build-tab.sh
+      # build-tab.sh names the TAB after `name` in Cargo.toml.
+      - name: Name of the app
+        id: app
+        run: |
+          app=$(sed -n 's/^name = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          [[ "$app" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "::error::name in board/Cargo.toml must be letters, digits, _ or -"; exit 1; }
+          [ -f "target/tab/$app.tab" ] || { echo "::error::no target/tab/$app.tab after the build"; exit 1; }
+          echo "app=$app" >> "$GITHUB_OUTPUT"
       - name: Upload the TAB
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ env.APP }}-tab
+          name: ${{ steps.app.outputs.app }}-tab
           path: board/target/tab/*.tab
           if-no-files-found: error
           retention-days: 7
@@ -74,7 +82,7 @@ jobs:
       - name: Upload the ELFs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ env.APP }}-elf
+          name: ${{ steps.app.outputs.app }}-elf
           path: board/target/tab/*.elf
           retention-days: 7
 
@@ -88,24 +96,29 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    outputs:
+      exit-codes: ${{ steps.hilshare.outputs.exit-codes }}
     steps:
       - name: Download the TAB
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ env.APP }}-tab
+          name: ${{ needs.build.outputs.app }}-tab
           path: tab
       - name: Run on the board
+        id: hilshare
         uses: hilshare/action@v1
         with:
-          app: tab/${{ env.APP }}.tab
+          app: tab/${{ needs.build.outputs.app }}.tab
           board: all
 
-  # After a crash, the function and the source line of each `pc`, in the run summary. This job
-  # has no sign-in token, so it can run tools.
+  # After a fault (exit 9), the function and the source line of each `pc`, in the run summary.
+  # This job has no sign-in token, so it can run tools.
   crash:
     name: where it crashed
-    needs: board
-    if: ${{ failure() && needs.board.result == 'failure' }}
+    needs: [build, board]
+    # exit-codes is JSON, for example {"nucleo-f411re":9}. No exit code is above 29, so `:9` is
+    # exit 9 only.
+    if: ${{ failure() && contains(needs.board.outputs.exit-codes, ':9') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -124,12 +137,14 @@ jobs:
       - name: Download the ELFs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ env.APP }}-elf
+          name: ${{ needs.build.outputs.app }}-elf
           path: elf
       # A log holds `# board = <board>` and, after a crash, the kernel line
       # `0x1E HILSHARE_KERNEL_APP_FAULT ... pc=<address>`. The app links at fixed addresses, so `pc`
       # is an address of the ELF. An app cannot print 0x1E, so only the kernel line matches.
       - name: Find the source line of each crash
+        env:
+          APP: ${{ needs.build.outputs.app }}
         run: |
           installed=no
           while IFS= read -r -d '' log; do

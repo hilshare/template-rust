@@ -32,7 +32,7 @@ unsafe impl GlobalAlloc for BumpAllocator {
         if end > arena_start + ARENA_SIZE {
             let _ = writeln!(
                 Console::writer(),
-                "the heap is full: {} bytes asked, {} of {ARENA_SIZE} bytes used. Raise ARENA_SIZE in board/src/allocator.rs",
+                "the heap is full: {} bytes asked, {} of {ARENA_SIZE} bytes used. The heap never frees, and each check runs 6 times. Raise ARENA_SIZE in board/src/allocator.rs",
                 layout.size(),
                 free_start - arena_start
             );

@@ -133,9 +133,10 @@ register (that faults), so drivers, an RTOS or a HAL won't run here.
 | Time | 15 s | 15 s | 15 s | 15 s | 15 s |
 
 - An app that runs on all five boards must fit the smallest: 60 KB of RAM.
-- The stack is 16 KB and the heap 8 KB. The heap never frees. To change the stack, change
-  `stack_size!` in `board/src/main.rs` and `--stack` in `board/build-tab.sh` together. To change
-  the heap, change `ARENA_SIZE` in `board/src/allocator.rs`.
+- The stack is 16 KB and the heap 8 KB. The heap never frees, and each check runs 6 times (1
+  warm-up and 5 timed), so an allocation inside a check takes its bytes 6 times over. To change
+  the stack, change `stack_size!` in `board/src/main.rs` and `--stack` in `board/build-tab.sh`
+  together. To change the heap, change `ARENA_SIZE` in `board/src/allocator.rs`.
 - Your test data goes in flash, for example with `include_bytes!`. A run has no input.
 - On the four Arm boards, the template builds for `thumbv7em-none-eabihf`, so `f32` math runs on
   the single-precision FPU. `f64` math still runs in software, and so does all float math on the
@@ -198,8 +199,8 @@ You don't need this to use HILShare, but it's handy for fast build checks.
 builds into one TAB file.
 
 To run on fewer boards, remove them from `BOARDS` in `board/build-tab.sh`. To rename the app,
-change `name` in `board/Cargo.toml` and `APP` in `board.yml`. Keep the name under about 50 bytes,
-because elf2tab panics on a longer one.
+change `name` in `board/Cargo.toml`; the workflow reads it from there. Keep the name under about
+50 bytes, because elf2tab panics on a longer one.
 
 | Text in the build log | Fix |
 |---|---|
@@ -215,8 +216,9 @@ because elf2tab panics on a longer one.
 
 Each account has 60 runs a day, for all its repositories. Each board of a push is one run, so a
 push uses five. A new push to a pull request replaces its queued job, but a cancelled job still
-counts. To skip the boards for a commit, add `[skip ci]` to its message. The run summary shows how
-many runs you have left.
+counts. To skip the boards for a commit, add `[skip ci]` to its message. A push to `main` that only
+changes Markdown files or `LICENSE` doesn't run the boards. The run summary shows how many runs you
+have left.
 
 ## The fine print
 
