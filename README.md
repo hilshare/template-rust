@@ -13,12 +13,14 @@ repository owned by an organization, it's the organization's age that counts rig
 
 ## Start
 
-1. Click **Use this template** on GitHub. The first push runs on all five boards.
-2. Put your own checks in `board/src/main.rs` in place of the `crc32` example. You can edit it
-   right on GitHub.
-3. Push, and open the run in the **Actions** tab. Its summary has a table with the time of each
-   check on each board.
-4. In the second badge line at the top of this file, change `hilshare/template-rust` to your
+1. Click **Use this template** on GitHub. The first push runs `fibonacci(10)` on all five boards.
+2. Open the run in the **Actions** tab. Its summary has a table with the time of each check on
+   each board.
+3. Now the challenge: `fibonacci` in `board/src/main.rs` is slow on purpose, because it calls
+   itself twice for every number. Rewrite it as a loop (you can edit it right on GitHub), push,
+   and watch the time drop on every board.
+4. Then put your own checks in its place.
+5. In the second badge line at the top of this file, change `hilshare/template-rust` to your
    repository. Add your own copyright line for your own code; `LICENSE` stays with this code.
 
 `.github/dependabot.yml` opens a pull request once a month when an action in the workflow has a new
