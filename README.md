@@ -144,10 +144,12 @@ register (that faults), so drivers, an RTOS or a HAL won't run here.
   the stack, change `stack_size!` in `board/src/main.rs` and `--stack` in `board/build-tab.sh`
   together. To change the heap, change `ARENA_SIZE` in `board/src/allocator.rs`.
 - Your test data goes in flash, for example with `include_bytes!`. A run has no input.
-- On the four Arm boards, the template builds for `thumbv7em-none-eabihf`, so `f32` math runs on
-  the single-precision FPU. `f64` math still runs in software, and so does all float math on the
-  XIAO, which has no FPU. The build warns that libtock-rs clobbers D16–D31. These FPUs don't have
-  those registers, so you can ignore it.
+- The template builds for `thumbv7em-none-eabihf` on the F411 and the nRF52840-DK, for
+  `thumbv8m.main-none-eabihf` with `-C target-cpu=cortex-m33` on the Pico 2, and with
+  `-C target-cpu=cortex-m7` on the Nucleo-H753ZI. So `f32` math runs on the FPU of all four Arm
+  boards, and `f64` math does too on the Nucleo-H753ZI. Elsewhere `f64` runs in software, and so
+  does all float math on the XIAO, which has no FPU. The build warns that libtock-rs clobbers
+  D16–D31. None of these FPUs has those registers, so you can ignore it.
 - `usize` is 32 bits on these cores.
 
 One thing that surprises people: the Pico 2 and the XIAO run code from external flash through a
@@ -233,8 +235,9 @@ have left.
 - Don't time a section that sleeps with `cycles`: the CPU sleeps in `WFI`, and on the Nucleo-F411RE
   the cycle counter can stop there. Use the alarm ticks instead (driver `0x0`; command 1 gives the
   tick rate).
-- The kernel takes the CPU at the end of each timeslice: 100 ms, and 40 ms on the Nucleo-H753ZI. A
-  longer task includes some kernel time. The `timeslices` figure of the run gives the count.
+- Your app runs with no timeslice, so nothing takes the CPU from it on a timer. A timed section
+  only sees an interrupt that your app asked for, like the alarm or a console write, and
+  `timeslices` on the exit line stays 0.
 - A pull request from a fork or from Dependabot gets no sign-in token from GitHub, so the boards
   don't run for it, and its check stays green. The boards run after the merge.
 - The HILShare step sits in a job of its own with just `contents: read` and `id-token: write`, so
@@ -249,12 +252,12 @@ This is the log of a run on a Nucleo-F411RE. The kernel prints the lines that st
 byte `0x1E`), and your app prints the rest:
 
 ```
-␞HILSHARE_KERNEL_BOOT version=0.5.0 clock_hz=100000000
+␞HILSHARE_KERNEL_BOOT version=0.6.0 clock_hz=100000000
 ␞HILSHARE_KERNEL_APP_START name=my-app
 HILSHARE_START_EXECUTION
 HILSHARE_FIRMWARE=0.1.0
 running fibonacci
-HILSHARE_CHECK name=fibonacci status=PASS answer=55 cycles=2541 min_cycles=2497 max_cycles=2582 us=25.41 overhead_us=14.44 samples=5 stack_bytes=864
+HILSHARE_CHECK name=fibonacci status=PASS answer=55 cycles=2404 min_cycles=2390 max_cycles=2458 us=24.04 overhead_us=10.95 samples=5 stack_bytes=864
 HILSHARE_CHECKS_PASSED=1/1
 HILSHARE_RESULT=PASS
 ␞HILSHARE_KERNEL_APP_EXIT name=my-app code=0 flash=16384 ram=32768 stack=856 heap=0 grants=1196 syscalls=251 timeslices=0
