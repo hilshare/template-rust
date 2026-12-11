@@ -8,8 +8,10 @@
 [build]
 target = "thumbv7em-none-eabihf"
 
+# The Nucleo-F411RE and the nRF52840-DK are Cortex-M4F boards, so the build tunes for that core.
+# build-tab.sh gives the Nucleo-H753ZI its own cortex-m7 flags.
 [target.thumbv7em-none-eabihf]
-rustflags = ["-C", "relocation-model=static", "-C", "link-arg=-icf=all"]
+rustflags = ["-C", "relocation-model=static", "-C", "link-arg=-icf=all", "-C", "target-cpu=cortex-m4"]
 
 # The Raspberry Pi Pico 2: the Cortex-M33, with its DSP instructions and its FPU.
 [target.thumbv8m.main-none-eabihf]

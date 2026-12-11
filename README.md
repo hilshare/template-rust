@@ -144,10 +144,10 @@ register (that faults), so drivers, an RTOS or a HAL won't run here.
   the stack, change `stack_size!` in `board/src/main.rs` and `--stack` in `board/build-tab.sh`
   together. To change the heap, change `ARENA_SIZE` in `board/src/allocator.rs`.
 - Your test data goes in flash, for example with `include_bytes!`. A run has no input.
-- The template builds for `thumbv7em-none-eabihf` on the F411 and the nRF52840-DK, for
-  `thumbv8m.main-none-eabihf` with `-C target-cpu=cortex-m33` on the Pico 2, and with
-  `-C target-cpu=cortex-m7` on the Nucleo-H753ZI. So `f32` math runs on the FPU of all four Arm
-  boards, and `f64` math does too on the Nucleo-H753ZI. Elsewhere `f64` runs in software, and so
+- The template builds for `thumbv7em-none-eabihf` with `-C target-cpu=cortex-m4` on the F411 and
+  the nRF52840-DK, for `thumbv8m.main-none-eabihf` with `-C target-cpu=cortex-m33` on the Pico 2,
+  and with `-C target-cpu=cortex-m7` on the Nucleo-H753ZI. So `f32` math runs on the FPU of all
+  four Arm boards, and `f64` math does too on the Nucleo-H753ZI. Elsewhere `f64` runs in software, and so
   does all float math on the XIAO, which has no FPU. The build warns that libtock-rs clobbers
   D16–D31. None of these FPUs has those registers, so you can ignore it.
 - `usize` is 32 bits on these cores.
