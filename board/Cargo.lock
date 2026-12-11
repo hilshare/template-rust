@@ -4,8 +4,8 @@ version = 4
 
 [[package]]
 name = "hilshare-run"
-version = "0.1.1"
-source = "git+https://github.com/hilshare/run?tag=v0.1.1#c4346c9d3b1128bd82eae878f8a0c3af446a4714"
+version = "0.2.0"
+source = "git+https://github.com/hilshare/run?tag=v0.2.0#1176876874b5042c86e491fd9aaffb6cf5cbeaab"
 dependencies = [
  "libtock",
 ]
