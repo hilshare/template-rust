@@ -2,7 +2,7 @@
 # always start a build from this directory.
 
 # The four Arm boards build hard-float, because the HILShare kernels hand the FPU to your app.
-# rustc then warns that the libtock-rs syscalls clobber D16–D31. FPv4-SP-D16 doesn't have those
+# rustc then warns that the libtock-rs syscalls clobber D16–D31. None of these FPUs has those
 # registers, so you can ignore it.
 
 [build]
@@ -10,6 +10,10 @@ target = "thumbv7em-none-eabihf"
 
 [target.thumbv7em-none-eabihf]
 rustflags = ["-C", "relocation-model=static", "-C", "link-arg=-icf=all"]
+
+# The Raspberry Pi Pico 2: the Cortex-M33, with its DSP instructions and its FPU.
+[target.thumbv8m.main-none-eabihf]
+rustflags = ["-C", "relocation-model=static", "-C", "link-arg=-icf=all", "-C", "target-cpu=cortex-m33"]
 
 # The XIAO ESP32-C3 build. build-tab.sh gives its fixed addresses in the environment, which
 # overrides [env].
