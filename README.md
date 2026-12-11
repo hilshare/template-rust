@@ -254,10 +254,10 @@ byte `0x1E`), and your app prints the rest:
 HILSHARE_START_EXECUTION
 HILSHARE_FIRMWARE=0.1.0
 running fibonacci
-HILSHARE_CHECK name=fibonacci status=PASS answer=55 cycles=2416 us=24.16 overhead_us=15.94 samples=5 stack_bytes=848
+HILSHARE_CHECK name=fibonacci status=PASS answer=55 cycles=2541 min_cycles=2497 max_cycles=2582 us=25.41 overhead_us=14.44 samples=5 stack_bytes=864
 HILSHARE_CHECKS_PASSED=1/1
 HILSHARE_RESULT=PASS
-␞HILSHARE_KERNEL_APP_EXIT name=my-app code=0 flash=16384 ram=32768 stack=840 heap=0 grants=1196 syscalls=189 timeslices=0
+␞HILSHARE_KERNEL_APP_EXIT name=my-app code=0 flash=16384 ram=32768 stack=856 heap=0 grants=1196 syscalls=251 timeslices=0
 ```
 
 ## Show your results
